@@ -73,14 +73,18 @@ def test_token_without_voice_scope_is_refused_even_when_signed():
     body = _b64encode(b'{"sub":"org-1","scope":"admin","iat":1,"exp":9999999999}')
     signing_input = f"v1.{body}"
     signature = _b64encode(_sign(SECRET.encode(), signing_input))
-    assert not verify_voice_token(f"{signing_input}.{signature}", SECRET.encode(), now=NOW)
+    assert not verify_voice_token(
+        f"{signing_input}.{signature}", SECRET.encode(), now=NOW
+    )
 
 
 def test_token_with_non_integer_expiry_is_refused():
     body = _b64encode(b'{"sub":"org-1","scope":"voice","exp":"forever"}')
     signing_input = f"v1.{body}"
     signature = _b64encode(_sign(SECRET.encode(), signing_input))
-    assert not verify_voice_token(f"{signing_input}.{signature}", SECRET.encode(), now=NOW)
+    assert not verify_voice_token(
+        f"{signing_input}.{signature}", SECRET.encode(), now=NOW
+    )
 
 
 @pytest.mark.parametrize(
@@ -203,7 +207,9 @@ def test_invalid_or_wrong_scheme_tokens_are_refused(client, calls, headers):
 
 def test_expired_token_is_refused(calls):
     app = build_runner_like_app(calls, SECRET, clock=lambda: NOW + TTL + 1)
-    response = TestClient(app).post("/api/offer", json={}, headers=bearer(valid_token()))
+    response = TestClient(app).post(
+        "/api/offer", json={}, headers=bearer(valid_token())
+    )
     assert response.status_code == 401
     assert calls == []
 
@@ -221,7 +227,10 @@ def test_two_authorization_headers_are_refused(client, calls):
     response = client.post(
         "/api/offer",
         json={},
-        headers=[("Authorization", f"Bearer {token}"), ("Authorization", f"Bearer {token}")],
+        headers=[
+            ("Authorization", f"Bearer {token}"),
+            ("Authorization", f"Bearer {token}"),
+        ],
     )
     assert response.status_code == 401
     assert calls == []

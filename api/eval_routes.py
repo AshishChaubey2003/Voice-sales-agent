@@ -130,7 +130,8 @@ async def get_cases(
         # failed the reply, or an evaluator that errored). A passing case is still listed when
         # an evaluator disagrees, because the evaluators never change pass/fail themselves.
         cases = [
-            c for c in cases
+            c
+            for c in cases
             if c.get("status") in ("ok", "error")
             and (c.get("passed") is not True or _evaluator_issue(c))
         ]
@@ -156,7 +157,10 @@ async def get_monitoring(org: Organization = Depends(get_current_org)):
 
     monitor = get_monitor()
     if monitor is None:
-        return {"enabled": False, "note": "ONLINE_MONITORING is off; no live monitoring is active."}
+        return {
+            "enabled": False,
+            "note": "ONLINE_MONITORING is off; no live monitoring is active.",
+        }
     return {"enabled": True, **monitor.org_snapshot(str(org.id))}
 
 
@@ -234,7 +238,9 @@ def _reference_dataset_path():
 
 
 class RefreshRequest(BaseModel):
-    force: bool = False  # re-evaluate turns that already have a result for this evaluator version
+    force: bool = (
+        False  # re-evaluate turns that already have a result for this evaluator version
+    )
     conversation_id: UUID | None = None
     days: int | None = Field(default=30, ge=1, le=365)
     limit: int = Field(default=500, ge=1, le=500)
@@ -250,7 +256,11 @@ async def live_summary(
 ):
     """Counts, graded pass rate, correctness, RAG and voice timings of this organization's evaluated live turns."""
     return await live_eval.summarize_live(
-        session, org, days=days, channel=channel, conversation_id=conversation_id,
+        session,
+        org,
+        days=days,
+        channel=channel,
+        conversation_id=conversation_id,
         dataset_path=_reference_dataset_path(),
     )
 
@@ -263,7 +273,9 @@ async def live_latency(
     org: Organization = Depends(get_current_org),
 ):
     """Latency telemetry of this organization's persisted messages: a dataset of its own, not an evaluation."""
-    return await live_eval.latency_telemetry_for(session, org, days=days, channel=channel)
+    return await live_eval.latency_telemetry_for(
+        session, org, days=days, channel=channel
+    )
 
 
 @router.get("/live/turns")
@@ -280,8 +292,15 @@ async def live_turns(
 ):
     """Per-turn results with the evidence behind each verdict. Transcript text is masked."""
     return await live_eval.list_turns(
-        session, org, days=days, channel=channel, conversation_id=conversation_id, status=status,
-        correctness=correctness, limit=limit, offset=offset,
+        session,
+        org,
+        days=days,
+        channel=channel,
+        conversation_id=conversation_id,
+        status=status,
+        correctness=correctness,
+        limit=limit,
+        offset=offset,
     )
 
 
@@ -297,12 +316,19 @@ async def live_refresh(
     """
     body = body or RefreshRequest()
     return await live_eval.evaluate_turns(
-        session, org, conversation_id=body.conversation_id, days=body.days, force=body.force, limit=body.limit,
+        session,
+        org,
+        conversation_id=body.conversation_id,
+        days=body.days,
+        force=body.force,
+        limit=body.limit,
         dataset_path=_reference_dataset_path(),
     )
 
 
-@page_router.get("/dashboard/evals", response_class=HTMLResponse, include_in_schema=False)
+@page_router.get(
+    "/dashboard/evals", response_class=HTMLResponse, include_in_schema=False
+)
 async def evals_dashboard():
     """The page itself carries no data; it calls the authenticated routes above."""
     nonce = secrets.token_urlsafe(16)

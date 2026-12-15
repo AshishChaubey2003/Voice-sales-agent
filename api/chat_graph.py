@@ -49,7 +49,12 @@ from api.knowledge import (
     build_rewrite_input,
     clean_rewritten_query,
 )
-from api.leads import LEAD_CAPTURE_RULES, SAVE_LEAD_TOOL, check_lead_proposal, save_lead_from_tool
+from api.leads import (
+    LEAD_CAPTURE_RULES,
+    SAVE_LEAD_TOOL,
+    check_lead_proposal,
+    save_lead_from_tool,
+)
 from api.llm import LLMError, LLMReply
 
 logger = logging.getLogger(__name__)
@@ -67,9 +72,7 @@ HUMAN_REQUEST = re.compile(
     re.IGNORECASE,
 )
 
-HANDOFF_AVAILABLE_REPLY = (
-    "I've asked a member of our sales team to join this chat. Please keep this page open."
-)
+HANDOFF_AVAILABLE_REPLY = "I've asked a member of our sales team to join this chat. Please keep this page open."
 HANDOFF_QUEUED_REPLY = (
     "Nobody on our sales team is online right now, but I've recorded your request. "
     "If you'd like them to contact you, tell me your name and email and I can pass your details on."
@@ -141,30 +144,53 @@ def _deps(config) -> ChatDeps:
 
 
 async def detect_intent(state: ChatState, config) -> dict:
-    return {"intent": detect_intent_of(state["user_message"]), "path": ["detect_intent"]}
+    return {
+        "intent": detect_intent_of(state["user_message"]),
+        "path": ["detect_intent"],
+    }
 
 
 async def handoff(state: ChatState, config) -> dict:
     d = _deps(config)
     try:
         outcome = await d.request_handoff(
-            d.session, d.org, state["conversation_id"], "Visitor asked for a person", d.notifier
+            d.session,
+            d.org,
+            state["conversation_id"],
+            "Visitor asked for a person",
+            d.notifier,
         )
     except Exception:
         # The AI must still answer if the handoff machinery is down.
-        logger.exception("Handoff request failed for conversation %s", state["conversation_id"])
+        logger.exception(
+            "Handoff request failed for conversation %s", state["conversation_id"]
+        )
         await d.session.rollback()
         return {"handoff_failed": True, "path": ["handoff"]}
-    reply = HANDOFF_AVAILABLE_REPLY if outcome["available_now"] else HANDOFF_QUEUED_REPLY
-    return {"handoff": {"status": outcome["handoff"].status, "available_now": outcome["available_now"],
-                        "created": outcome["created"]},
-            "reply": reply, "llm_ms": 0, "path": ["handoff"]}
+    reply = (
+        HANDOFF_AVAILABLE_REPLY if outcome["available_now"] else HANDOFF_QUEUED_REPLY
+    )
+    return {
+        "handoff": {
+            "status": outcome["handoff"].status,
+            "available_now": outcome["available_now"],
+            "created": outcome["created"],
+        },
+        "reply": reply,
+        "llm_ms": 0,
+        "path": ["handoff"],
+    }
 
 
 async def retrieve(state: ChatState, config) -> dict:
     d = _deps(config)
-    search = await d.safe_search(d.knowledge_search, d.session, state["organization_id"],
-                                 state["user_message"], d.settings)
+    search = await d.safe_search(
+        d.knowledge_search,
+        d.session,
+        state["organization_id"],
+        state["user_message"],
+        d.settings,
+    )
     return {"search": search, "rewritten_query": None, "path": ["retrieve"]}
 
 
@@ -173,14 +199,24 @@ async def rewrite(state: ChatState, config) -> dict:
     history = state["history"]
     await d.session.commit()  # no transaction held open across an LLM call
     try:
-        rewritten = await d.llm.generate(QUERY_REWRITE_PROMPT, build_rewrite_input(history))
+        rewritten = await d.llm.generate(
+            QUERY_REWRITE_PROMPT, build_rewrite_input(history)
+        )
         candidate = clean_rewritten_query(rewritten.text)
     except LLMError:
-        logger.warning("Query rewrite failed for conversation %s", state["conversation_id"])
+        logger.warning(
+            "Query rewrite failed for conversation %s", state["conversation_id"]
+        )
         candidate = ""
     update: dict = {"path": ["rewrite"]}
     if candidate and candidate.lower() != state["user_message"].lower():
-        retry = await d.safe_search(d.knowledge_search, d.session, state["organization_id"], candidate, d.settings)
+        retry = await d.safe_search(
+            d.knowledge_search,
+            d.session,
+            state["organization_id"],
+            candidate,
+            d.settings,
+        )
         if retry.chunks:
             update.update({"search": retry, "rewritten_query": candidate})
     return update
@@ -189,20 +225,35 @@ async def rewrite(state: ChatState, config) -> dict:
 async def build_prompt(state: ChatState, config) -> dict:
     d = _deps(config)
     search = state["search"]
-    prompt = (f"{build_grounded_system_prompt(state['agent_prompt'], search.chunks, error=search.error)}"
-              f"\n\n{LEAD_CAPTURE_RULES}")
+    prompt = (
+        f"{build_grounded_system_prompt(state['agent_prompt'], search.chunks, error=search.error)}"
+        f"\n\n{LEAD_CAPTURE_RULES}"
+    )
     await d.session.commit()  # the LLM call may take a while: hold no transaction
-    return {"system_prompt": prompt, "sources": [c.heading for c in search.chunks], "path": ["build_prompt"]}
+    return {
+        "system_prompt": prompt,
+        "sources": [c.heading for c in search.chunks],
+        "path": ["build_prompt"],
+    }
 
 
 async def generate(state: ChatState, config) -> dict:
     d = _deps(config)
     try:
-        result = await d.llm.generate(state["system_prompt"], state["history"], tools=[SAVE_LEAD_TOOL])
+        result = await d.llm.generate(
+            state["system_prompt"], state["history"], tools=[SAVE_LEAD_TOOL]
+        )
     except LLMError:
-        logger.exception("LLM call failed for conversation %s", state["conversation_id"])
+        logger.exception(
+            "LLM call failed for conversation %s", state["conversation_id"]
+        )
         return {"error": "llm", "path": ["generate"]}
-    return {"result": result, "llm_ms": result.latency_ms, "reply": result.text, "path": ["generate"]}
+    return {
+        "result": result,
+        "llm_ms": result.latency_ms,
+        "reply": result.text,
+        "path": ["generate"],
+    }
 
 
 async def consent_gate(state: ChatState, config) -> dict:
@@ -210,10 +261,24 @@ async def consent_gate(state: ChatState, config) -> dict:
     decisions = []
     for call in state["result"].tool_calls:
         if call.name != "save_lead":
-            decisions.append({"id": call.id, "name": call.name, "accepted": False, "reason": "Unknown tool."})
+            decisions.append(
+                {
+                    "id": call.id,
+                    "name": call.name,
+                    "accepted": False,
+                    "reason": "Unknown tool.",
+                }
+            )
             continue
         lead, problem = check_lead_proposal(state["history"], call.arguments)
-        decisions.append({"id": call.id, "name": call.name, "accepted": lead is not None, "reason": problem})
+        decisions.append(
+            {
+                "id": call.id,
+                "name": call.name,
+                "accepted": lead is not None,
+                "reason": problem,
+            }
+        )
     return {"lead_decisions": decisions, "path": ["consent_gate"]}
 
 
@@ -233,8 +298,13 @@ async def lead_capture(state: ChatState, config) -> dict:
 
 
 async def _save_lead(d: ChatDeps, state: ChatState, call) -> dict:
-    return await save_lead_from_tool(d.session, state["organization_id"], state["conversation_id"],
-                                     state["history"], call.arguments)
+    return await save_lead_from_tool(
+        d.session,
+        state["organization_id"],
+        state["conversation_id"],
+        state["history"],
+        call.arguments,
+    )
 
 
 async def tool_followup(state: ChatState, config) -> dict:
@@ -250,20 +320,40 @@ async def tool_followup(state: ChatState, config) -> dict:
             outcome = {"status": "rejected", "reason": decision["reason"]}
             if decision["name"] == "save_lead":
                 status = outcome["status"]
-        messages.append({"role": "tool", "tool_call_id": decision["id"], "content": json.dumps(outcome)})
+        messages.append(
+            {
+                "role": "tool",
+                "tool_call_id": decision["id"],
+                "content": json.dumps(outcome),
+            }
+        )
     follow_up = [
         *state["history"],
-        {"role": "assistant", "content": result.text or None,
-         "tool_calls": [c.to_message_part() for c in result.tool_calls]},
+        {
+            "role": "assistant",
+            "content": result.text or None,
+            "tool_calls": [c.to_message_part() for c in result.tool_calls],
+        },
         *messages,
     ]
     try:
-        final = await d.llm.generate(state["system_prompt"], follow_up, tools=[SAVE_LEAD_TOOL], tool_choice="none")
+        final = await d.llm.generate(
+            state["system_prompt"],
+            follow_up,
+            tools=[SAVE_LEAD_TOOL],
+            tool_choice="none",
+        )
     except LLMError:
-        logger.exception("LLM follow-up failed for conversation %s", state["conversation_id"])
+        logger.exception(
+            "LLM follow-up failed for conversation %s", state["conversation_id"]
+        )
         return {"error": "llm", "path": ["tool_followup"]}
-    return {"reply": final.text, "llm_ms": state["llm_ms"] + final.latency_ms, "lead_status": status,
-            "path": ["tool_followup"]}
+    return {
+        "reply": final.text,
+        "llm_ms": state["llm_ms"] + final.latency_ms,
+        "lead_status": status,
+        "path": ["tool_followup"],
+    }
 
 
 async def finalize(state: ChatState, config) -> dict:
@@ -300,7 +390,11 @@ def route_after_generate(state: ChatState) -> str:
 
 
 def route_after_gate(state: ChatState) -> str:
-    return "lead_capture" if any(x["accepted"] for x in state["lead_decisions"]) else "tool_followup"
+    return (
+        "lead_capture"
+        if any(x["accepted"] for x in state["lead_decisions"])
+        else "tool_followup"
+    )
 
 
 def route_after_followup(state: ChatState) -> str:
@@ -309,19 +403,36 @@ def route_after_followup(state: ChatState) -> str:
 
 def build_graph():
     g = StateGraph(ChatState)
-    for name, fn in [("detect_intent", detect_intent), ("handoff", handoff), ("retrieve", retrieve),
-                     ("rewrite", rewrite), ("build_prompt", build_prompt), ("generate", generate),
-                     ("consent_gate", consent_gate), ("lead_capture", lead_capture),
-                     ("tool_followup", tool_followup), ("finalize", finalize), ("fail", fail)]:
+    for name, fn in [
+        ("detect_intent", detect_intent),
+        ("handoff", handoff),
+        ("retrieve", retrieve),
+        ("rewrite", rewrite),
+        ("build_prompt", build_prompt),
+        ("generate", generate),
+        ("consent_gate", consent_gate),
+        ("lead_capture", lead_capture),
+        ("tool_followup", tool_followup),
+        ("finalize", finalize),
+        ("fail", fail),
+    ]:
         g.add_node(name, fn)
     g.add_edge(START, "detect_intent")
-    g.add_conditional_edges("detect_intent", route_after_intent, ["handoff", "retrieve"])
+    g.add_conditional_edges(
+        "detect_intent", route_after_intent, ["handoff", "retrieve"]
+    )
     g.add_conditional_edges("handoff", route_after_handoff, ["retrieve", "finalize"])
-    g.add_conditional_edges("retrieve", route_after_retrieve, ["rewrite", "build_prompt"])
+    g.add_conditional_edges(
+        "retrieve", route_after_retrieve, ["rewrite", "build_prompt"]
+    )
     g.add_edge("rewrite", "build_prompt")
     g.add_edge("build_prompt", "generate")
-    g.add_conditional_edges("generate", route_after_generate, ["consent_gate", "finalize", "fail"])
-    g.add_conditional_edges("consent_gate", route_after_gate, ["lead_capture", "tool_followup"])
+    g.add_conditional_edges(
+        "generate", route_after_generate, ["consent_gate", "finalize", "fail"]
+    )
+    g.add_conditional_edges(
+        "consent_gate", route_after_gate, ["lead_capture", "tool_followup"]
+    )
     g.add_edge("lead_capture", "tool_followup")
     g.add_conditional_edges("tool_followup", route_after_followup, ["finalize", "fail"])
     g.add_edge("finalize", END)
@@ -336,11 +447,24 @@ class ChatTurnFailed(Exception):
     """The LLM could not produce a reply (the route turns this into HTTP 503)."""
 
 
-async def run_chat_turn(deps: ChatDeps, *, user_message: str, history: list[dict[str, Any]], agent_prompt: str,
-                        organization_id: uuid.UUID, conversation_id: uuid.UUID) -> TurnOutcome:
+async def run_chat_turn(
+    deps: ChatDeps,
+    *,
+    user_message: str,
+    history: list[dict[str, Any]],
+    agent_prompt: str,
+    organization_id: uuid.UUID,
+    conversation_id: uuid.UUID,
+) -> TurnOutcome:
     final = await GRAPH.ainvoke(
-        {"user_message": user_message, "history": history, "agent_prompt": agent_prompt,
-         "organization_id": organization_id, "conversation_id": conversation_id, "path": []},
+        {
+            "user_message": user_message,
+            "history": history,
+            "agent_prompt": agent_prompt,
+            "organization_id": organization_id,
+            "conversation_id": conversation_id,
+            "path": [],
+        },
         config={"configurable": {"deps": deps}},
     )
     if final.get("error"):

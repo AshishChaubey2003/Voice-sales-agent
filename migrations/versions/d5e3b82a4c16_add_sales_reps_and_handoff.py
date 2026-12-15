@@ -12,9 +12,8 @@ Purely additive: no existing table or row is changed.
 """
 from typing import Sequence, Union
 
-from alembic import op
 import sqlalchemy as sa
-
+from alembic import op
 
 revision: str = 'd5e3b82a4c16'
 down_revision: Union[str, Sequence[str], None] = 'c4d2a91e7f35'

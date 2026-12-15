@@ -55,7 +55,10 @@ def is_tool_result(messages) -> bool:
 def conversation_turns(messages) -> list[dict[str, str]]:
     turns = []
     for message in messages:
-        if not isinstance(message, dict) or message.get("role") not in ("user", "assistant"):
+        if not isinstance(message, dict) or message.get("role") not in (
+            "user",
+            "assistant",
+        ):
             continue
         text = content_to_text(message.get("content")).strip()
         if text:
@@ -79,7 +82,7 @@ def bounded_dialogue(messages, limit: int) -> list[dict[str, str]]:
     orphaned tool call is never sent. The save_lead consent gate only reads the last two turns,
     and those are always kept.
     """
-    return conversation_turns(messages)[-max(int(limit), 1):]
+    return conversation_turns(messages)[-max(int(limit), 1) :]
 
 
 def with_knowledge(messages, knowledge_text: str) -> list:
@@ -124,11 +127,16 @@ class KnowledgeInjector(FrameProcessor):
     async def process_frame(self, frame, direction: FrameDirection):
         await super().process_frame(frame, direction)
 
-        if isinstance(frame, LLMContextFrame) and direction == FrameDirection.DOWNSTREAM:
+        if (
+            isinstance(frame, LLMContextFrame)
+            and direction == FrameDirection.DOWNSTREAM
+        ):
             try:
                 await self._inject(frame.context)
             except Exception:
-                logger.exception("Knowledge injection failed; answering without knowledge")
+                logger.exception(
+                    "Knowledge injection failed; answering without knowledge"
+                )
 
         await self.push_frame(frame, direction)
 
@@ -177,7 +185,9 @@ class KnowledgeInjector(FrameProcessor):
                     if retry.chunks:
                         search = retry
                         rewritten_query = candidate
-            turn.set_outputs(n_sources=len(search.chunks), rewritten=bool(rewritten_query))
+            turn.set_outputs(
+                n_sources=len(search.chunks), rewritten=bool(rewritten_query)
+            )
             trace_run_id = turn.run_id
 
         limit = getattr(self._settings, "chat_history_limit", 10)

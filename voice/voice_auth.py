@@ -70,7 +70,9 @@ def issue_voice_token(
         "iat": issued_at,
         "exp": issued_at + ttl_seconds,
     }
-    body = _b64encode(json.dumps(payload, separators=(",", ":"), sort_keys=True).encode("utf-8"))
+    body = _b64encode(
+        json.dumps(payload, separators=(",", ":"), sort_keys=True).encode("utf-8")
+    )
     signing_input = f"{TOKEN_VERSION}.{body}"
     return f"{signing_input}.{_b64encode(_sign(secret, signing_input))}"
 
@@ -132,11 +134,17 @@ def _is_public(method: str, path: str) -> bool:
         return False
     if path in _PUBLIC_EXACT_PATHS:
         return True
-    return any(path == prefix or path.startswith(prefix + "/") for prefix in _PUBLIC_PREFIXES)
+    return any(
+        path == prefix or path.startswith(prefix + "/") for prefix in _PUBLIC_PREFIXES
+    )
 
 
 def _bearer_token(scope) -> str | None:
-    values = [value for name, value in scope.get("headers", []) if name.lower() == b"authorization"]
+    values = [
+        value
+        for name, value in scope.get("headers", [])
+        if name.lower() == b"authorization"
+    ]
     if len(values) != 1:
         return None
     scheme, _, token = values[0].decode("latin-1").partition(" ")
@@ -185,7 +193,9 @@ class VoiceAuthMiddleware:
     async def __call__(self, scope, receive, send):
         kind = scope["type"]
         if kind == "http":
-            if scope["method"] == "OPTIONS" or _is_public(scope["method"], scope["path"]):
+            if scope["method"] == "OPTIONS" or _is_public(
+                scope["method"], scope["path"]
+            ):
                 return await self.app(scope, receive, send)
         elif kind != "websocket":
             # Lifespan events carry no request, so they pass through.

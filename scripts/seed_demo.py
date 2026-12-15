@@ -19,6 +19,7 @@ Rules:
 - Never ask for passwords, card numbers or other sensitive data.
 - Reply in the language the visitor uses (English or Hinglish)."""
 
+
 async def main() -> None:
     engine = build_engine()
     session_factory = build_session_factory(engine)

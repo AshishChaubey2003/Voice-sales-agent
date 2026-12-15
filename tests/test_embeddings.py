@@ -11,14 +11,18 @@ from api.models import EMBEDDING_DIM
 
 
 def test_matching_dimension_passes_and_returns_the_actual_size(monkeypatch):
-    monkeypatch.setattr(embeddings_module, "embed_query", lambda text: [0.0] * EMBEDDING_DIM)
+    monkeypatch.setattr(
+        embeddings_module, "embed_query", lambda text: [0.0] * EMBEDDING_DIM
+    )
 
     assert check_embedding_dimension() == EMBEDDING_DIM
 
 
 def test_mismatched_dimension_fails_fast_with_a_clear_message(monkeypatch):
     wrong_dim = EMBEDDING_DIM + 1
-    monkeypatch.setattr(embeddings_module, "embed_query", lambda text: [0.0] * wrong_dim)
+    monkeypatch.setattr(
+        embeddings_module, "embed_query", lambda text: [0.0] * wrong_dim
+    )
 
     with pytest.raises(EmbeddingDimensionError) as exc_info:
         check_embedding_dimension()

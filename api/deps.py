@@ -53,9 +53,7 @@ async def get_current_org(
         )
 
     org = await session.scalar(
-        select(Organization).where(
-            Organization.api_key_hash == hash_api_key(raw_key)
-        )
+        select(Organization).where(Organization.api_key_hash == hash_api_key(raw_key))
     )
     if org is None:
         raise HTTPException(

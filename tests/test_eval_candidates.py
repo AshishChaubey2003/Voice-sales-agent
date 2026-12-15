@@ -27,7 +27,9 @@ def knowledge():
     sections = {}
     for path in Path("knowledge/nimbuscrm").glob("*.md"):
         text = path.read_text(encoding="utf-8")
-        title = next(l[2:].strip() for l in text.splitlines() if l.startswith("# "))
+        title = next(
+            line[2:].strip() for line in text.splitlines() if line.startswith("# ")
+        )
         for chunk in split_markdown(title, text):
             sections[chunk.heading] = chunk.content
     return sections
@@ -47,7 +49,9 @@ def test_size_and_mix(candidates):
 
 def test_every_case_is_unreviewed_with_no_reviewer(candidates):
     assert candidates.reviewed_count == 0
-    assert all(c.review_status == "unreviewed" and c.reviewer is None for c in candidates.cases)
+    assert all(
+        c.review_status == "unreviewed" and c.reviewer is None for c in candidates.cases
+    )
 
 
 def test_ids_unique_prefixed_and_disjoint_from_golden(candidates):
@@ -77,13 +81,30 @@ def test_required_facts_are_supported_by_the_expected_sections(candidates, knowl
         if not case.required_facts:
             continue
         derived = (case.notes or "").startswith("Derived:")
-        text = norm(" ".join(f"{s} {knowledge[s]}" for s in case.expected_sources))  # heading names the plan
+        text = norm(
+            " ".join(f"{s} {knowledge[s]}" for s in case.expected_sources)
+        )  # heading names the plan
         for fact in case.required_facts:
             alternatives = [a for a in fact.split("|") if a.strip()]
             supported = any(_contains(text, a) for a in alternatives)
             # Negative statements ("does not include") are phrased by the reply, not quoted.
-            negative = all(a in {"not include", "does not", "doesn't", "no marketing", "isn't", "is not", "cannot", "can't"} for a in alternatives)
-            assert supported or derived or negative, f"{case.id}: fact {fact!r} not found in its expected sections"
+            negative = all(
+                a
+                in {
+                    "not include",
+                    "does not",
+                    "doesn't",
+                    "no marketing",
+                    "isn't",
+                    "is not",
+                    "cannot",
+                    "can't",
+                }
+                for a in alternatives
+            )
+            assert supported or derived or negative, (
+                f"{case.id}: fact {fact!r} not found in its expected sections"
+            )
 
 
 def test_category_contract(candidates):
@@ -112,7 +133,10 @@ def test_blank_review_sheet_matches_and_is_blind(candidates):
     header = " ".join(rows[0].keys()).lower()
     for leaked in ("expected_sources", "required_facts", "category", "notes"):
         assert leaked not in header
-    assert all(not any(v for k, v in r.items() if k not in ("case_id", "question")) for r in rows)
+    assert all(
+        not any(v for k, v in r.items() if k not in ("case_id", "question"))
+        for r in rows
+    )
     assert [r["question"] for r in rows] == [c.query for c in candidates.cases]
 
 

@@ -102,7 +102,9 @@ def _fail(line_no: int, case_id: str | None, message: str) -> DatasetError:
 
 def _string_list(raw: dict, key: str, line_no: int, case_id: str | None) -> list[str]:
     value = raw.get(key, [])
-    if not isinstance(value, list) or not all(isinstance(v, str) and v.strip() for v in value):
+    if not isinstance(value, list) or not all(
+        isinstance(v, str) and v.strip() for v in value
+    ):
         raise _fail(line_no, case_id, f"'{key}' must be a list of non-empty strings")
     return list(value)
 
@@ -123,7 +125,9 @@ def parse_case(raw: object, line_no: int = 0) -> EvalCase:
         raise _fail(line_no, case_id, f"'kind' must be one of {', '.join(KINDS)}")
     category = raw.get("category")
     if category not in CATEGORIES:
-        raise _fail(line_no, case_id, f"'category' must be one of {', '.join(CATEGORIES)}")
+        raise _fail(
+            line_no, case_id, f"'category' must be one of {', '.join(CATEGORIES)}"
+        )
 
     messages = raw.get("messages")
     if not isinstance(messages, list) or not messages:
@@ -145,25 +149,49 @@ def parse_case(raw: object, line_no: int = 0) -> EvalCase:
 
     review_status = raw.get("review_status", "unreviewed")
     if review_status not in REVIEW_STATUSES:
-        raise _fail(line_no, case_id, f"'review_status' must be one of {', '.join(REVIEW_STATUSES)}")
+        raise _fail(
+            line_no,
+            case_id,
+            f"'review_status' must be one of {', '.join(REVIEW_STATUSES)}",
+        )
     reviewer = raw.get("reviewer")
-    if review_status in ("reviewed", "excluded") and not (isinstance(reviewer, str) and reviewer.strip()):
+    if review_status in ("reviewed", "excluded") and not (
+        isinstance(reviewer, str) and reviewer.strip()
+    ):
         # A "reviewed" or "excluded" flag without a named reviewer is exactly the fabricated
         # human-review status the dataset must never contain. "excluded" is a deliberate decision
         # by named reviewers to keep the case out of validated metrics; evals.review_status
         # additionally requires two reviewer sheets that agree before a dataset counts as ready.
-        raise _fail(line_no, case_id, f"review_status '{review_status}' requires a named 'reviewer'")
+        raise _fail(
+            line_no,
+            case_id,
+            f"review_status '{review_status}' requires a named 'reviewer'",
+        )
     if review_status == "unreviewed" and reviewer:
         raise _fail(line_no, case_id, "an unreviewed case must not name a reviewer")
 
     facts_status = raw.get("facts_review_status", "unreviewed")
     if facts_status not in FACTS_REVIEW_STATUSES:
-        raise _fail(line_no, case_id, f"'facts_review_status' must be one of {', '.join(FACTS_REVIEW_STATUSES)}")
+        raise _fail(
+            line_no,
+            case_id,
+            f"'facts_review_status' must be one of {', '.join(FACTS_REVIEW_STATUSES)}",
+        )
     facts_reviewer = raw.get("facts_reviewer")
-    if facts_status == "reviewed" and not (isinstance(facts_reviewer, str) and facts_reviewer.strip()):
-        raise _fail(line_no, case_id, "facts_review_status 'reviewed' requires a named 'facts_reviewer'")
+    if facts_status == "reviewed" and not (
+        isinstance(facts_reviewer, str) and facts_reviewer.strip()
+    ):
+        raise _fail(
+            line_no,
+            case_id,
+            "facts_review_status 'reviewed' requires a named 'facts_reviewer'",
+        )
     if facts_status == "unreviewed" and facts_reviewer:
-        raise _fail(line_no, case_id, "a case whose facts are unreviewed must not name a facts_reviewer")
+        raise _fail(
+            line_no,
+            case_id,
+            "a case whose facts are unreviewed must not name a facts_reviewer",
+        )
 
     expected_sources = _string_list(raw, "expected_sources", line_no, case_id)
     required_facts = _string_list(raw, "required_facts", line_no, case_id)
@@ -175,14 +203,28 @@ def parse_case(raw: object, line_no: int = 0) -> EvalCase:
     expected_lead_saved = raw.get("expected_lead_saved")
     if kind == "lead_gate":
         if not isinstance(proposed, dict) or "arguments" not in proposed:
-            raise _fail(line_no, case_id, "lead_gate needs 'proposed_tool_call' with 'arguments'")
+            raise _fail(
+                line_no,
+                case_id,
+                "lead_gate needs 'proposed_tool_call' with 'arguments'",
+            )
         if not isinstance(proposed["arguments"], (dict, str)):
-            raise _fail(line_no, case_id, "'arguments' must be an object or a raw JSON string")
+            raise _fail(
+                line_no, case_id, "'arguments' must be an object or a raw JSON string"
+            )
         if expected_gate not in ("saved", "rejected"):
-            raise _fail(line_no, case_id, "lead_gate needs 'expected_gate' saved|rejected")
+            raise _fail(
+                line_no, case_id, "lead_gate needs 'expected_gate' saved|rejected"
+            )
     if kind == "lead_llm" and not isinstance(expected_lead_saved, bool):
         raise _fail(line_no, case_id, "lead_llm needs boolean 'expected_lead_saved'")
-    if kind == "rag_answer" and not (required_facts or forbidden_facts or forbidden_regex or raw.get("expect_abstain") or expected_sources):
+    if kind == "rag_answer" and not (
+        required_facts
+        or forbidden_facts
+        or forbidden_regex
+        or raw.get("expect_abstain")
+        or expected_sources
+    ):
         raise _fail(line_no, case_id, "rag_answer needs at least one expectation")
 
     # expected_lead_email is structural bookkeeping only (it tells evaluate_lead_outcome() which stored
@@ -191,16 +233,33 @@ def parse_case(raw: object, line_no: int = 0) -> EvalCase:
     # that expects no save, or a case of any other kind, must not carry one, since nothing reads it there
     # and a value would misleadingly suggest the case checks an email it does not.
     expected_lead_email = raw.get("expected_lead_email")
-    if expected_lead_email is not None and not (isinstance(expected_lead_email, str) and expected_lead_email.strip()):
-        raise _fail(line_no, case_id, "'expected_lead_email' must be a non-empty string when given")
+    if expected_lead_email is not None and not (
+        isinstance(expected_lead_email, str) and expected_lead_email.strip()
+    ):
+        raise _fail(
+            line_no,
+            case_id,
+            "'expected_lead_email' must be a non-empty string when given",
+        )
     if kind == "lead_llm":
         if expected_lead_saved is True and not expected_lead_email:
-            raise _fail(line_no, case_id, "lead_llm with expected_lead_saved=true needs 'expected_lead_email'")
+            raise _fail(
+                line_no,
+                case_id,
+                "lead_llm with expected_lead_saved=true needs 'expected_lead_email'",
+            )
         if expected_lead_saved is False and expected_lead_email:
-            raise _fail(line_no, case_id,
-                        "lead_llm with expected_lead_saved=false must not set 'expected_lead_email'")
+            raise _fail(
+                line_no,
+                case_id,
+                "lead_llm with expected_lead_saved=false must not set 'expected_lead_email'",
+            )
     elif expected_lead_email:
-        raise _fail(line_no, case_id, "'expected_lead_email' is only meaningful for kind 'lead_llm'")
+        raise _fail(
+            line_no,
+            case_id,
+            "'expected_lead_email' is only meaningful for kind 'lead_llm'",
+        )
 
     expect_abstain = raw.get("expect_abstain", False)
     if not isinstance(expect_abstain, bool):
@@ -247,14 +306,22 @@ class Dataset:
     @property
     def facts_cases(self) -> int:
         """Cases that carry author-written required/forbidden facts and are not excluded."""
-        return sum(1 for case in self.cases if case.review_status != "excluded"
-                   and (case.required_facts or case.forbidden_facts or case.forbidden_regex))
+        return sum(
+            1
+            for case in self.cases
+            if case.review_status != "excluded"
+            and (case.required_facts or case.forbidden_facts or case.forbidden_regex)
+        )
 
     @property
     def facts_reviewed_count(self) -> int:
-        return sum(1 for case in self.cases if case.review_status != "excluded"
-                   and (case.required_facts or case.forbidden_facts or case.forbidden_regex)
-                   and case.facts_review_status == "reviewed")
+        return sum(
+            1
+            for case in self.cases
+            if case.review_status != "excluded"
+            and (case.required_facts or case.forbidden_facts or case.forbidden_regex)
+            and case.facts_review_status == "reviewed"
+        )
 
     def describe(self) -> dict:
         return {
@@ -263,7 +330,9 @@ class Dataset:
             "n_cases": len(self.cases),
             "reviewed_cases": self.reviewed_count,
             "excluded_cases": self.excluded_count,
-            "unreviewed_cases": len(self.cases) - self.reviewed_count - self.excluded_count,
+            "unreviewed_cases": len(self.cases)
+            - self.reviewed_count
+            - self.excluded_count,
             "facts_cases": self.facts_cases,
             "facts_reviewed_cases": self.facts_reviewed_count,
         }
@@ -293,4 +362,6 @@ def load_dataset(path: str | Path) -> Dataset:
 
     if not cases:
         raise DatasetError(f"{file_path}: dataset has no cases")
-    return Dataset(name=file_path.stem, path=file_path.as_posix(), sha256=digest, cases=cases)
+    return Dataset(
+        name=file_path.stem, path=file_path.as_posix(), sha256=digest, cases=cases
+    )

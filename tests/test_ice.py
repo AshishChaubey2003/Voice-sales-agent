@@ -80,16 +80,19 @@ def test_summary_never_contains_turn_credentials():
     text = status.summary()
     assert "secret-user" not in text
     assert "secret-pass" not in text
-    assert "turn.example.com" not in text   # the URL itself is not echoed either
+    assert "turn.example.com" not in text  # the URL itself is not echoed either
 
 
 def test_production_requires_stun_and_origins():
     from voice.ice import production_config_errors
 
     # development: no requirements, even with nothing configured
-    assert production_config_errors(
-        app_env="development", ice=parse_ice_servers(None), allowed_origins=None
-    ) == []
+    assert (
+        production_config_errors(
+            app_env="development", ice=parse_ice_servers(None), allowed_origins=None
+        )
+        == []
+    )
 
     # production, nothing set: both errors, and no credential text
     errors = production_config_errors(
@@ -120,5 +123,5 @@ def test_production_rejects_malformed_ice_without_leaking():
         allowed_origins="https://demo.example.com",
     )
     assert errors and "invalid" in errors[0].lower()
-    assert "u" not in " ".join(errors).split()   # no bare credential token
+    assert "u" not in " ".join(errors).split()  # no bare credential token
     assert "p" not in " ".join(errors).split()

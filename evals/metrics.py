@@ -20,7 +20,9 @@ MIN_N_FOR_P95 = 20
 MIN_N_FOR_P99 = 100
 
 
-def recall_at_k(retrieved: Sequence[str], relevant: Sequence[str], k: int) -> float | None:
+def recall_at_k(
+    retrieved: Sequence[str], relevant: Sequence[str], k: int
+) -> float | None:
     """Share of relevant headings found in the first k retrieved. None if nothing is relevant."""
     relevant_set = set(relevant)
     if not relevant_set:
@@ -29,7 +31,9 @@ def recall_at_k(retrieved: Sequence[str], relevant: Sequence[str], k: int) -> fl
     return len(hits) / len(relevant_set)
 
 
-def precision_at_k(retrieved: Sequence[str], relevant: Sequence[str], k: int) -> float | None:
+def precision_at_k(
+    retrieved: Sequence[str], relevant: Sequence[str], k: int
+) -> float | None:
     """Share of the returned top-k that is relevant.
 
     The denominator is the number actually returned (at most k), not k itself.
@@ -75,7 +79,14 @@ def latency_summary(values: Sequence[float]) -> dict:
     """Percentiles that are only reported when enough observations exist."""
     clean = [float(v) for v in values if v is not None and not math.isnan(float(v))]
     n = len(clean)
-    summary: dict = {"n": n, "p50": None, "p90": None, "p95": None, "p99": None, "max": None}
+    summary: dict = {
+        "n": n,
+        "p50": None,
+        "p90": None,
+        "p95": None,
+        "p99": None,
+        "max": None,
+    }
     if n == 0:
         return summary
     summary["p50"] = percentile(clean, 50)

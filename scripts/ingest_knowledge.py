@@ -85,7 +85,8 @@ async def ingest(folder: Path, org_slug: str) -> None:
                 await session.flush()
 
                 vectors = await asyncio.to_thread(
-                    embed_passages, [f"{chunk.heading}\n{chunk.content}" for chunk in chunks]
+                    embed_passages,
+                    [f"{chunk.heading}\n{chunk.content}" for chunk in chunks],
                 )
                 for index, (chunk, vector) in enumerate(zip(chunks, vectors)):
                     await session.execute(
@@ -108,7 +109,9 @@ async def ingest(folder: Path, org_slug: str) -> None:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Load markdown documents into the knowledge base.")
+    parser = argparse.ArgumentParser(
+        description="Load markdown documents into the knowledge base."
+    )
     parser.add_argument("--folder", default="knowledge/nimbuscrm")
     parser.add_argument("--org", default="nimbus-crm-demo")
     args = parser.parse_args()

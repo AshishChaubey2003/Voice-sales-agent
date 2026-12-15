@@ -34,15 +34,17 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from typing import Annotated, Any
 
-from fastapi import FastAPI
 from mcp.server.mcpserver import MCPServer
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from api.auth import hash_api_key
 from api.config import Settings, get_settings
 from api.handoff import availability as svc_availability
-from api.knowledge import RetrievedChunk, search_knowledge
-from api.leads import LeadInput, check_lead_proposal, dialogue_turns, save_lead_from_tool
+from api.knowledge import search_knowledge
+from api.leads import (
+    check_lead_proposal,
+    save_lead_from_tool,
+)
 from api.models import Conversation, Organization
 
 logger = logging.getLogger(__name__)
@@ -62,6 +64,7 @@ mcp = MCPServer(
 # Helpers shared across tools
 # ---------------------------------------------------------------------------
 
+
 @dataclass
 class _OrgSession:
     org: Organization
@@ -71,6 +74,7 @@ class _OrgSession:
 async def _resolve_org(session: AsyncSession, raw_key: str) -> Organization | None:
     """Return the org for a raw API key, or None if the key is invalid."""
     from sqlalchemy import select as _select
+
     org = await session.scalar(
         _select(Organization).where(Organization.api_key_hash == hash_api_key(raw_key))
     )
@@ -107,6 +111,7 @@ async def _auth_scope(raw_key: str) -> AsyncIterator[_OrgSession]:
 # ---------------------------------------------------------------------------
 # Tool: search_knowledge
 # ---------------------------------------------------------------------------
+
 
 @mcp.tool(
     description=(
@@ -156,6 +161,7 @@ async def search_knowledge_tool(
 # Tool: get_sales_availability
 # ---------------------------------------------------------------------------
 
+
 @mcp.tool(
     description=(
         "Return how many sales representatives are currently available, busy, or offline. "
@@ -182,6 +188,7 @@ async def get_sales_availability_tool(
 # ---------------------------------------------------------------------------
 # Tool: create_lead
 # ---------------------------------------------------------------------------
+
 
 @mcp.tool(
     description=(
@@ -236,6 +243,7 @@ async def create_lead_tool(
         async with _auth_scope(api_key) as ctx:
             # Verify the conversation belongs to this organization
             from sqlalchemy import select as _select
+
             conv = await ctx.session.scalar(
                 _select(Conversation).where(
                     Conversation.id == conv_id,
@@ -243,7 +251,9 @@ async def create_lead_tool(
                 )
             )
             if conv is None:
-                return json.dumps({"status": "rejected", "reason": "conversation not found"})
+                return json.dumps(
+                    {"status": "rejected", "reason": "conversation not found"}
+                )
 
             result = await save_lead_from_tool(
                 ctx.session,
@@ -257,7 +267,9 @@ async def create_lead_tool(
         return json.dumps({"status": "rejected", "reason": str(exc)})
     except Exception:
         logger.exception("create_lead_tool failed")
-        return json.dumps({"status": "error", "reason": "lead creation temporarily unavailable"})
+        return json.dumps(
+            {"status": "error", "reason": "lead creation temporarily unavailable"}
+        )
 
     return json.dumps(result)
 
@@ -265,6 +277,7 @@ async def create_lead_tool(
 # ---------------------------------------------------------------------------
 # Lifespan integration: inject the app-level session factory when mounted
 # ---------------------------------------------------------------------------
+
 
 def configure_session_factory(factory: async_sessionmaker[AsyncSession]) -> None:
     """Called from api/main.py lifespan to share the app's DB pool."""
@@ -278,4 +291,5 @@ def configure_session_factory(factory: async_sessionmaker[AsyncSession]) -> None
 
 if __name__ == "__main__":
     import asyncio
+
     asyncio.run(mcp.run_stdio_async())

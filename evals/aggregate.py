@@ -60,12 +60,21 @@ _LATENCY_FIELDS = ("wall_ms", "llm_ms", "retrieval_ms")
 
 def _metric(values: list, direction: str, unit: str = "ratio") -> dict:
     present = [v for v in values if v is not None]
-    return {"value": m.mean(present), "n": len(present), "direction": direction, "unit": unit}
+    return {
+        "value": m.mean(present),
+        "n": len(present),
+        "direction": direction,
+        "unit": unit,
+    }
 
 
 def _graded(results: list[dict]) -> list[dict]:
     """Cases that ran without error and received a pass/fail verdict."""
-    return [r for r in results if r.get("status") == "ok" and r.get("passed") in (True, False)]
+    return [
+        r
+        for r in results
+        if r.get("status") == "ok" and r.get("passed") in (True, False)
+    ]
 
 
 def build_metrics(results: list[dict]) -> dict:
@@ -88,7 +97,10 @@ def build_metrics(results: list[dict]) -> dict:
                 collected[name].append(verdict["scores"][key])
                 directions[name] = "higher"
 
-    out = {name: _metric(values, directions[name]) for name, values in sorted(collected.items())}
+    out = {
+        name: _metric(values, directions[name])
+        for name, values in sorted(collected.items())
+    }
 
     ran = [r for r in results if r.get("status") in ("ok", "error")]
     errors = sum(1 for r in ran if r["status"] == "error")
@@ -142,7 +154,9 @@ def build_breakdowns(results: list[dict]) -> dict:
                 "n": len(items),
                 "passed": passed,
                 "failed": len(graded) - passed,
-                "ungraded": sum(1 for r in items if r["status"] == "ok" and r.get("passed") is None),
+                "ungraded": sum(
+                    1 for r in items if r["status"] == "ok" and r.get("passed") is None
+                ),
                 "graded": len(graded),
                 "errors": sum(1 for r in items if r["status"] == "error"),
                 "skipped": len(members) - len(items),
@@ -159,7 +173,9 @@ def build_counts(results: list[dict]) -> dict:
     graded = _graded(results)
     passed = sum(1 for r in graded if r["passed"] is True)
     failed = len(graded) - passed
-    ungraded = sum(1 for r in results if r.get("status") == "ok" and r.get("passed") is None)
+    ungraded = sum(
+        1 for r in results if r.get("status") == "ok" and r.get("passed") is None
+    )
     errors = sum(1 for r in results if r.get("status") == "error")
     skipped = sum(1 for r in results if r.get("status") == "skipped")
     # Mutually exclusive buckets keyed on the result status. An errored case is stored with
@@ -184,27 +200,37 @@ def build_counts(results: list[dict]) -> dict:
         # Cases with at least one failed judge call: the legacy --judge or any --judge-suite
         # evaluator that ended in status "error". Skipped evaluators are not errors.
         "judge_errors": sum(
-            1 for r in ran
+            1
+            for r in ran
             if (r.get("judge") and not r["judge"].get("ok"))
             or any(e.get("status") == "error" for e in r.get("evaluators") or [])
         ),
         "evaluator_errors": sum(
-            1 for r in ran for e in r.get("evaluators") or [] if e.get("status") == "error"
+            1
+            for r in ran
+            for e in r.get("evaluators") or []
+            if e.get("status") == "error"
         ),
         # Real scores only (status ok with a numeric score), split by who produced them, so a
         # deterministic check is never reported as an LLM-judge result. Skips/errors are separate.
         "evaluator_scores_deterministic": _count_scores(ran, deterministic=True),
         "evaluator_scores_llm_judge": _count_scores(ran, deterministic=False),
         "evaluator_skipped": sum(
-            1 for r in ran for e in r.get("evaluators") or [] if e.get("status") == "skipped_missing_input"
+            1
+            for r in ran
+            for e in r.get("evaluators") or []
+            if e.get("status") == "skipped_missing_input"
         ),
     }
 
 
 def _count_scores(ran: list[dict], *, deterministic: bool) -> int:
     return sum(
-        1 for r in ran for e in r.get("evaluators") or []
-        if e.get("status") == "ok" and isinstance(e.get("score"), (int, float))
+        1
+        for r in ran
+        for e in r.get("evaluators") or []
+        if e.get("status") == "ok"
+        and isinstance(e.get("score"), (int, float))
         and (e.get("model") == "deterministic") == deterministic
     )
 
@@ -223,9 +249,19 @@ def build_evaluator_summary(results: list[dict]) -> dict:
         for item in result.get("evaluators") or []:
             row = summary.setdefault(
                 item["evaluator"],
-                {"version": item.get("version"), "models": set(), "n_scored": 0, "n_passed": 0,
-                 "n_insufficient": 0, "n_error": 0, "n_skipped": 0, "errors": set(),
-                 "missing_inputs": set(), "unverified_evidence": 0, "_scores": []},
+                {
+                    "version": item.get("version"),
+                    "models": set(),
+                    "n_scored": 0,
+                    "n_passed": 0,
+                    "n_insufficient": 0,
+                    "n_error": 0,
+                    "n_skipped": 0,
+                    "errors": set(),
+                    "missing_inputs": set(),
+                    "unverified_evidence": 0,
+                    "_scores": [],
+                },
             )
             row["models"].add(item.get("model"))
             status = item.get("status")
@@ -235,13 +271,18 @@ def build_evaluator_summary(results: list[dict]) -> dict:
             elif status == "skipped_missing_input":
                 row["n_skipped"] += 1
                 row["missing_inputs"].update(item.get("missing") or [])
-            elif item.get("verdict") == "insufficient_evidence" or item.get("score") is None:
+            elif (
+                item.get("verdict") == "insufficient_evidence"
+                or item.get("score") is None
+            ):
                 row["n_insufficient"] += 1
             else:
                 row["n_scored"] += 1
                 row["_scores"].append(item["score"])
                 deterministic = item.get("model") == "deterministic"
-                if item.get("verdict") == "pass" and (deterministic or item["score"] >= PASS_THRESHOLD):
+                if item.get("verdict") == "pass" and (
+                    deterministic or item["score"] >= PASS_THRESHOLD
+                ):
                     row["n_passed"] += 1
                 row["unverified_evidence"] += item.get("evidence_unverified") or 0
 
@@ -252,7 +293,9 @@ def build_evaluator_summary(results: list[dict]) -> dict:
         row["models"] = sorted(x for x in row["models"] if x)
         row["errors"] = sorted(row["errors"])[:3]
         row["missing_inputs"] = sorted(row["missing_inputs"])
-        row["kind"] = "deterministic" if row["models"] == ["deterministic"] else "llm_judge"
+        row["kind"] = (
+            "deterministic" if row["models"] == ["deterministic"] else "llm_judge"
+        )
         out[name] = row
     return out
 
@@ -263,6 +306,9 @@ def build_evaluator_metrics(summary: dict) -> dict:
     for name, row in summary.items():
         if row["n_scored"]:
             metrics[f"eval.{name}"] = {
-                "value": row["mean_score"], "n": row["n_scored"], "direction": "higher", "unit": "ratio",
+                "value": row["mean_score"],
+                "n": row["n_scored"],
+                "direction": "higher",
+                "unit": "ratio",
             }
     return metrics

@@ -9,7 +9,9 @@ def test_similarity_is_one_minus_distance():
 
 
 def test_gate_uses_distance_lower_is_closer():
-    assert d.gate_status(0.30, 0.30) == "within"      # boundary passes, like gate_by_distance
+    assert (
+        d.gate_status(0.30, 0.30) == "within"
+    )  # boundary passes, like gate_by_distance
     assert d.gate_status(0.31, 0.30) == "outside"
     assert d.gate_status(0.05, 0.30) == "within"
     assert d.gate_status(0.9, None) == "no-gate"
@@ -28,13 +30,30 @@ def test_gate_matches_production_gate():
 
 def test_failed_empty_case_selection():
     lines = [
-        {"case_id": "a", "status": "ok", "passed": False, "scores": {"empty_retrieval": 1.0}},
-        {"case_id": "b", "status": "ok", "passed": False, "scores": {"empty_retrieval": 0.0}},
-        {"case_id": "c", "status": "ok", "passed": True, "scores": {"empty_retrieval": 1.0}},
+        {
+            "case_id": "a",
+            "status": "ok",
+            "passed": False,
+            "scores": {"empty_retrieval": 1.0},
+        },
+        {
+            "case_id": "b",
+            "status": "ok",
+            "passed": False,
+            "scores": {"empty_retrieval": 0.0},
+        },
+        {
+            "case_id": "c",
+            "status": "ok",
+            "passed": True,
+            "scores": {"empty_retrieval": 1.0},
+        },
         {"case_id": "d", "status": "skipped", "passed": None, "scores": {}},
         {"case_id": "e", "status": "error", "passed": False, "scores": {}},
     ]
-    assert d.failed_empty_case_ids("\n".join(json.dumps(x) for x in lines) + "\n\n") == ["a"]
+    assert d.failed_empty_case_ids(
+        "\n".join(json.dumps(x) for x in lines) + "\n\n"
+    ) == ["a"]
 
 
 def test_analyze_sorts_and_reports_expected_gap():
@@ -48,7 +67,9 @@ def test_analyze_sorts_and_reports_expected_gap():
 
 
 def test_analyze_expected_missing_and_empty():
-    assert d.analyze([("x", 0.2)], ["nope"], 0.3)["expected"] == [{"heading": "nope", "found": False}]
+    assert d.analyze([("x", 0.2)], ["nope"], 0.3)["expected"] == [
+        {"heading": "nope", "found": False}
+    ]
     out = d.analyze([], ["nope"], 0.3)
     assert out["top"] is None and out["within_gate_count"] == 0
 

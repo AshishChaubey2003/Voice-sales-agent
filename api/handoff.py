@@ -144,21 +144,34 @@ class VisibleMessages(BaseModel):
 
 
 def _rep_out(rep: SalesRep) -> RepOut:
-    return RepOut(id=rep.id, name=rep.name, email=rep.email, status=rep.status,
-                  status_changed_at=rep.status_changed_at)
+    return RepOut(
+        id=rep.id,
+        name=rep.name,
+        email=rep.email,
+        status=rep.status,
+        status_changed_at=rep.status_changed_at,
+    )
 
 
 def _handoff_out(h: HandoffRequest) -> HandoffOut:
     return HandoffOut(
-        id=h.id, conversation_id=h.conversation_id, status=h.status, reason=h.reason,
-        context_summary=h.context_summary, assigned_rep_id=h.assigned_rep_id,
-        notification_status=h.notification_status, created_at=h.created_at,
-        assigned_at=h.assigned_at, resolved_at=h.resolved_at,
+        id=h.id,
+        conversation_id=h.conversation_id,
+        status=h.status,
+        reason=h.reason,
+        context_summary=h.context_summary,
+        assigned_rep_id=h.assigned_rep_id,
+        notification_status=h.notification_status,
+        created_at=h.created_at,
+        assigned_at=h.assigned_at,
+        resolved_at=h.resolved_at,
     )
 
 
 def _transcript(m: Message) -> TranscriptMessage:
-    return TranscriptMessage(id=m.id, role=m.role, content=m.content, created_at=m.created_at)
+    return TranscriptMessage(
+        id=m.id, role=m.role, content=m.content, created_at=m.created_at
+    )
 
 
 # ---------------------------------------------------------------- service functions (also used by chat and MCP)
@@ -182,8 +195,9 @@ async def availability(session: AsyncSession, organization_id: uuid.UUID) -> dic
     }
 
 
-async def open_handoff(session: AsyncSession, organization_id: uuid.UUID,
-                       conversation_id: uuid.UUID) -> HandoffRequest | None:
+async def open_handoff(
+    session: AsyncSession, organization_id: uuid.UUID, conversation_id: uuid.UUID
+) -> HandoffRequest | None:
     return await session.scalar(
         select(HandoffRequest).where(
             HandoffRequest.organization_id == organization_id,
@@ -193,19 +207,25 @@ async def open_handoff(session: AsyncSession, organization_id: uuid.UUID,
     )
 
 
-async def _context_summary(session: AsyncSession, organization_id: uuid.UUID,
-                           conversation_id: uuid.UUID) -> str:
+async def _context_summary(
+    session: AsyncSession, organization_id: uuid.UUID, conversation_id: uuid.UUID
+) -> str:
     rows = (
         await session.scalars(
             select(Message)
-            .where(Message.organization_id == organization_id, Message.conversation_id == conversation_id)
+            .where(
+                Message.organization_id == organization_id,
+                Message.conversation_id == conversation_id,
+            )
             .order_by(Message.created_at.desc())
             .limit(CONTEXT_MESSAGES)
         )
     ).all()
     lines = []
     for m in reversed(rows):
-        who = {"user": "Visitor", "assistant": "Assistant", "human": "Sales"}.get(m.role, m.role)
+        who = {"user": "Visitor", "assistant": "Assistant", "human": "Sales"}.get(
+            m.role, m.role
+        )
         text = " ".join(m.content.split())
         if len(text) > CONTEXT_CHARS_PER_MESSAGE:
             text = text[: CONTEXT_CHARS_PER_MESSAGE - 1] + "…"
@@ -213,13 +233,17 @@ async def _context_summary(session: AsyncSession, organization_id: uuid.UUID,
     return "\n".join(lines)[:CONTEXT_MAX_CHARS]
 
 
-async def _notification_recipients(session: AsyncSession, organization_id: uuid.UUID) -> tuple[str, ...]:
+async def _notification_recipients(
+    session: AsyncSession, organization_id: uuid.UUID
+) -> tuple[str, ...]:
     """Available reps first; if nobody is available, busy reps. Offline reps are never emailed."""
     for wanted in ("available", "busy"):
         emails = (
             await session.scalars(
-                select(SalesRep.email).where(SalesRep.organization_id == organization_id,
-                                             SalesRep.status == wanted)
+                select(SalesRep.email).where(
+                    SalesRep.organization_id == organization_id,
+                    SalesRep.status == wanted,
+                )
             )
         ).all()
         if emails:
@@ -228,18 +252,29 @@ async def _notification_recipients(session: AsyncSession, organization_id: uuid.
 
 
 async def request_handoff(
-    session: AsyncSession, org: Organization, conversation_id: uuid.UUID, reason: str | None,
+    session: AsyncSession,
+    org: Organization,
+    conversation_id: uuid.UUID,
+    reason: str | None,
     notifier: Notifier,
 ) -> dict:
     """Creates (or returns the existing) open handoff for a conversation of this organization."""
     existing = await open_handoff(session, org.id, conversation_id)
     if existing is not None:
         info = await availability(session, org.id)
-        return {"handoff": existing, "created": False, "available_now": info["available"]}
+        return {
+            "handoff": existing,
+            "created": False,
+            "available_now": info["available"],
+        }
 
     summary = await _context_summary(session, org.id, conversation_id)
-    handoff = HandoffRequest(organization_id=org.id, conversation_id=conversation_id,
-                             reason=reason, context_summary=summary)
+    handoff = HandoffRequest(
+        organization_id=org.id,
+        conversation_id=conversation_id,
+        reason=reason,
+        context_summary=summary,
+    )
     session.add(handoff)
     try:
         await session.commit()
@@ -250,13 +285,21 @@ async def request_handoff(
         if existing is None:
             raise
         info = await availability(session, org.id)
-        return {"handoff": existing, "created": False, "available_now": info["available"]}
+        return {
+            "handoff": existing,
+            "created": False,
+            "available_now": info["available"],
+        }
 
     info = await availability(session, org.id)
     recipients = await _notification_recipients(session, org.id)
     notice = HandoffNotice(
-        organization_name=org.name, handoff_id=str(handoff.id), conversation_id=str(conversation_id),
-        reason=reason, context_summary=summary, recipients=recipients,
+        organization_name=org.name,
+        handoff_id=str(handoff.id),
+        conversation_id=str(conversation_id),
+        reason=reason,
+        context_summary=summary,
+        recipients=recipients,
     )
     try:
         outcome = await notifier.notify(notice)
@@ -270,19 +313,26 @@ async def request_handoff(
     return {"handoff": handoff, "created": True, "available_now": info["available"]}
 
 
-async def _get_handoff(session: AsyncSession, org: Organization, handoff_id: uuid.UUID) -> HandoffRequest:
+async def _get_handoff(
+    session: AsyncSession, org: Organization, handoff_id: uuid.UUID
+) -> HandoffRequest:
     handoff = await session.scalar(
-        select(HandoffRequest).where(HandoffRequest.id == handoff_id,
-                                     HandoffRequest.organization_id == org.id)
+        select(HandoffRequest).where(
+            HandoffRequest.id == handoff_id, HandoffRequest.organization_id == org.id
+        )
     )
     if handoff is None:
         raise HTTPException(status_code=404, detail="Handoff not found")
     return handoff
 
 
-async def _get_rep(session: AsyncSession, org: Organization, rep_id: uuid.UUID) -> SalesRep:
+async def _get_rep(
+    session: AsyncSession, org: Organization, rep_id: uuid.UUID
+) -> SalesRep:
     rep = await session.scalar(
-        select(SalesRep).where(SalesRep.id == rep_id, SalesRep.organization_id == org.id)
+        select(SalesRep).where(
+            SalesRep.id == rep_id, SalesRep.organization_id == org.id
+        )
     )
     if rep is None:
         raise HTTPException(status_code=404, detail="Sales rep not found")
@@ -293,39 +343,59 @@ async def _get_rep(session: AsyncSession, org: Organization, rep_id: uuid.UUID) 
 
 
 @router.get("/availability", response_model=AvailabilityOut)
-async def get_availability(session: AsyncSession = Depends(get_session),
-                           org: Organization = Depends(get_current_org)):
+async def get_availability(
+    session: AsyncSession = Depends(get_session),
+    org: Organization = Depends(get_current_org),
+):
     return await availability(session, org.id)
 
 
 @router.post("/reps", response_model=RepOut, status_code=status.HTTP_201_CREATED)
-async def create_rep(payload: RepCreate, session: AsyncSession = Depends(get_session),
-                     org: Organization = Depends(get_current_org)):
-    rep = SalesRep(organization_id=org.id, name=payload.name, email=str(payload.email).lower(),
-                   status=payload.status)
+async def create_rep(
+    payload: RepCreate,
+    session: AsyncSession = Depends(get_session),
+    org: Organization = Depends(get_current_org),
+):
+    rep = SalesRep(
+        organization_id=org.id,
+        name=payload.name,
+        email=str(payload.email).lower(),
+        status=payload.status,
+    )
     session.add(rep)
     try:
         await session.commit()
     except IntegrityError:
         await session.rollback()
-        raise HTTPException(status_code=409, detail="A sales rep with this email already exists")
+        raise HTTPException(
+            status_code=409, detail="A sales rep with this email already exists"
+        )
     await session.refresh(rep)
     return _rep_out(rep)
 
 
 @router.get("/reps", response_model=list[RepOut])
-async def list_reps(session: AsyncSession = Depends(get_session),
-                    org: Organization = Depends(get_current_org)):
-    reps = (await session.scalars(
-        select(SalesRep).where(SalesRep.organization_id == org.id).order_by(SalesRep.name, SalesRep.id)
-    )).all()
+async def list_reps(
+    session: AsyncSession = Depends(get_session),
+    org: Organization = Depends(get_current_org),
+):
+    reps = (
+        await session.scalars(
+            select(SalesRep)
+            .where(SalesRep.organization_id == org.id)
+            .order_by(SalesRep.name, SalesRep.id)
+        )
+    ).all()
     return [_rep_out(r) for r in reps]
 
 
 @router.patch("/reps/{rep_id}/status", response_model=RepOut)
-async def set_rep_status(rep_id: uuid.UUID, payload: RepStatusUpdate,
-                         session: AsyncSession = Depends(get_session),
-                         org: Organization = Depends(get_current_org)):
+async def set_rep_status(
+    rep_id: uuid.UUID,
+    payload: RepStatusUpdate,
+    session: AsyncSession = Depends(get_session),
+    org: Organization = Depends(get_current_org),
+):
     rep = await _get_rep(session, org, rep_id)
     rep.status = payload.status
     rep.status_changed_at = datetime.now(timezone.utc)
@@ -336,7 +406,8 @@ async def set_rep_status(rep_id: uuid.UUID, payload: RepStatusUpdate,
 
 @router.get("/handoffs", response_model=list[HandoffOut])
 async def list_handoffs(
-    status_filter: Literal["pending", "assigned", "resolved", "cancelled"] | None = Query(None, alias="status"),
+    status_filter: Literal["pending", "assigned", "resolved", "cancelled"]
+    | None = Query(None, alias="status"),
     limit: int = Query(50, ge=1, le=200),
     session: AsyncSession = Depends(get_session),
     org: Organization = Depends(get_current_org),
@@ -344,35 +415,60 @@ async def list_handoffs(
     query = select(HandoffRequest).where(HandoffRequest.organization_id == org.id)
     if status_filter:
         query = query.where(HandoffRequest.status == status_filter)
-    rows = (await session.scalars(query.order_by(HandoffRequest.created_at.desc()).limit(limit))).all()
+    rows = (
+        await session.scalars(
+            query.order_by(HandoffRequest.created_at.desc()).limit(limit)
+        )
+    ).all()
     return [_handoff_out(h) for h in rows]
 
 
 @router.get("/handoffs/{handoff_id}", response_model=HandoffDetail)
-async def handoff_detail(handoff_id: uuid.UUID, session: AsyncSession = Depends(get_session),
-                         org: Organization = Depends(get_current_org)):
+async def handoff_detail(
+    handoff_id: uuid.UUID,
+    session: AsyncSession = Depends(get_session),
+    org: Organization = Depends(get_current_org),
+):
     handoff = await _get_handoff(session, org, handoff_id)
-    messages = (await session.scalars(
-        select(Message)
-        .where(Message.organization_id == org.id, Message.conversation_id == handoff.conversation_id)
-        .order_by(Message.created_at.asc()).limit(TRANSCRIPT_CAP)
-    )).all()
-    return HandoffDetail(**_handoff_out(handoff).model_dump(), messages=[_transcript(m) for m in messages])
+    messages = (
+        await session.scalars(
+            select(Message)
+            .where(
+                Message.organization_id == org.id,
+                Message.conversation_id == handoff.conversation_id,
+            )
+            .order_by(Message.created_at.asc())
+            .limit(TRANSCRIPT_CAP)
+        )
+    ).all()
+    return HandoffDetail(
+        **_handoff_out(handoff).model_dump(),
+        messages=[_transcript(m) for m in messages],
+    )
 
 
 @router.post("/handoffs/{handoff_id}/accept", response_model=HandoffOut)
-async def accept_handoff(handoff_id: uuid.UUID, payload: AcceptBody,
-                         session: AsyncSession = Depends(get_session),
-                         org: Organization = Depends(get_current_org)):
+async def accept_handoff(
+    handoff_id: uuid.UUID,
+    payload: AcceptBody,
+    session: AsyncSession = Depends(get_session),
+    org: Organization = Depends(get_current_org),
+):
     handoff = await _get_handoff(session, org, handoff_id)
     rep = await _get_rep(session, org, payload.rep_id)
     if rep.status == "offline":
-        raise HTTPException(status_code=409, detail="This rep is offline; set them Available or Busy first")
+        raise HTTPException(
+            status_code=409,
+            detail="This rep is offline; set them Available or Busy first",
+        )
     # Atomic claim: only one caller can move pending -> assigned.
     claimed = await session.execute(
         update(HandoffRequest)
-        .where(HandoffRequest.id == handoff.id, HandoffRequest.organization_id == org.id,
-               HandoffRequest.status == "pending")
+        .where(
+            HandoffRequest.id == handoff.id,
+            HandoffRequest.organization_id == org.id,
+            HandoffRequest.status == "pending",
+        )
         .values(status="assigned", assigned_rep_id=rep.id, assigned_at=func.now())
     )
     await session.commit()
@@ -382,19 +478,33 @@ async def accept_handoff(handoff_id: uuid.UUID, payload: AcceptBody,
     return _handoff_out(handoff)
 
 
-@router.post("/handoffs/{handoff_id}/messages", response_model=TranscriptMessage,
-             status_code=status.HTTP_201_CREATED)
-async def post_human_message(handoff_id: uuid.UUID, payload: HumanMessageBody,
-                             session: AsyncSession = Depends(get_session),
-                             org: Organization = Depends(get_current_org)):
+@router.post(
+    "/handoffs/{handoff_id}/messages",
+    response_model=TranscriptMessage,
+    status_code=status.HTTP_201_CREATED,
+)
+async def post_human_message(
+    handoff_id: uuid.UUID,
+    payload: HumanMessageBody,
+    session: AsyncSession = Depends(get_session),
+    org: Organization = Depends(get_current_org),
+):
     handoff = await _get_handoff(session, org, handoff_id)
     await _get_rep(session, org, payload.rep_id)
     if handoff.status != "assigned":
-        raise HTTPException(status_code=409, detail="Accept the handoff before replying")
+        raise HTTPException(
+            status_code=409, detail="Accept the handoff before replying"
+        )
     if handoff.assigned_rep_id != payload.rep_id:
-        raise HTTPException(status_code=409, detail="This handoff is assigned to another rep")
-    message = Message(organization_id=org.id, conversation_id=handoff.conversation_id,
-                      role="human", content=payload.content)
+        raise HTTPException(
+            status_code=409, detail="This handoff is assigned to another rep"
+        )
+    message = Message(
+        organization_id=org.id,
+        conversation_id=handoff.conversation_id,
+        role="human",
+        content=payload.content,
+    )
     session.add(message)
     await session.commit()
     await session.refresh(message)
@@ -402,8 +512,11 @@ async def post_human_message(handoff_id: uuid.UUID, payload: HumanMessageBody,
 
 
 @router.post("/handoffs/{handoff_id}/resolve", response_model=HandoffOut)
-async def resolve_handoff(handoff_id: uuid.UUID, session: AsyncSession = Depends(get_session),
-                          org: Organization = Depends(get_current_org)):
+async def resolve_handoff(
+    handoff_id: uuid.UUID,
+    session: AsyncSession = Depends(get_session),
+    org: Organization = Depends(get_current_org),
+):
     handoff = await _get_handoff(session, org, handoff_id)
     if handoff.status not in HANDOFF_OPEN_STATUSES:
         raise HTTPException(status_code=409, detail="This handoff is already closed")
@@ -417,61 +530,95 @@ async def resolve_handoff(handoff_id: uuid.UUID, session: AsyncSession = Depends
 # ---------------------------------------------------------------- visitor side
 
 
-async def _owned_conversation(session: AsyncSession, org: Organization,
-                              conversation_id: uuid.UUID) -> Conversation:
+async def _owned_conversation(
+    session: AsyncSession, org: Organization, conversation_id: uuid.UUID
+) -> Conversation:
     conversation = await session.scalar(
-        select(Conversation).where(Conversation.id == conversation_id,
-                                   Conversation.organization_id == org.id,
-                                   Conversation.status == "active")
+        select(Conversation).where(
+            Conversation.id == conversation_id,
+            Conversation.organization_id == org.id,
+            Conversation.status == "active",
+        )
     )
     if conversation is None:
         raise HTTPException(status_code=404, detail="Conversation not found")
     return conversation
 
 
-@conversation_router.post("/{conversation_id}/handoff", response_model=HandoffRequestResult)
-async def request_human(conversation_id: uuid.UUID, payload: HandoffCreate,
-                        session: AsyncSession = Depends(get_session),
-                        org: Organization = Depends(get_current_org),
-                        notifier: Notifier = Depends(get_notifier)):
+@conversation_router.post(
+    "/{conversation_id}/handoff", response_model=HandoffRequestResult
+)
+async def request_human(
+    conversation_id: uuid.UUID,
+    payload: HandoffCreate,
+    session: AsyncSession = Depends(get_session),
+    org: Organization = Depends(get_current_org),
+    notifier: Notifier = Depends(get_notifier),
+):
     await _owned_conversation(session, org, conversation_id)
-    result = await request_handoff(session, org, conversation_id, payload.reason, notifier)
-    return HandoffRequestResult(handoff=_handoff_out(result["handoff"]), created=result["created"],
-                                available_now=result["available_now"])
+    result = await request_handoff(
+        session, org, conversation_id, payload.reason, notifier
+    )
+    return HandoffRequestResult(
+        handoff=_handoff_out(result["handoff"]),
+        created=result["created"],
+        available_now=result["available_now"],
+    )
 
 
 @conversation_router.get("/{conversation_id}/messages", response_model=VisibleMessages)
-async def visible_messages(conversation_id: uuid.UUID,
-                           after: uuid.UUID | None = Query(None, description="Return only messages after this message id"),
-                           session: AsyncSession = Depends(get_session),
-                           org: Organization = Depends(get_current_org)):
+async def visible_messages(
+    conversation_id: uuid.UUID,
+    after: uuid.UUID | None = Query(
+        None, description="Return only messages after this message id"
+    ),
+    session: AsyncSession = Depends(get_session),
+    org: Organization = Depends(get_current_org),
+):
     """What the visitor's client polls: assistant and human replies, plus the handoff state."""
     await _owned_conversation(session, org, conversation_id)
-    query = select(Message).where(Message.organization_id == org.id,
-                                  Message.conversation_id == conversation_id,
-                                  Message.role.in_(("assistant", "human")))
+    query = select(Message).where(
+        Message.organization_id == org.id,
+        Message.conversation_id == conversation_id,
+        Message.role.in_(("assistant", "human")),
+    )
     if after is not None:
         marker = await session.scalar(
-            select(Message.created_at).where(Message.id == after, Message.organization_id == org.id,
-                                             Message.conversation_id == conversation_id)
+            select(Message.created_at).where(
+                Message.id == after,
+                Message.organization_id == org.id,
+                Message.conversation_id == conversation_id,
+            )
         )
         if marker is None:
             raise HTTPException(status_code=404, detail="Message not found")
         query = query.where(Message.created_at > marker)
-    rows = (await session.scalars(query.order_by(Message.created_at.asc()).limit(TRANSCRIPT_CAP))).all()
+    rows = (
+        await session.scalars(
+            query.order_by(Message.created_at.asc()).limit(TRANSCRIPT_CAP)
+        )
+    ).all()
     handoff = await session.scalar(
-        select(HandoffRequest).where(HandoffRequest.organization_id == org.id,
-                                     HandoffRequest.conversation_id == conversation_id)
-        .order_by(HandoffRequest.created_at.desc()).limit(1)
+        select(HandoffRequest)
+        .where(
+            HandoffRequest.organization_id == org.id,
+            HandoffRequest.conversation_id == conversation_id,
+        )
+        .order_by(HandoffRequest.created_at.desc())
+        .limit(1)
     )
-    return VisibleMessages(handoff_status=handoff.status if handoff else None,
-                           messages=[_transcript(m) for m in rows])
+    return VisibleMessages(
+        handoff_status=handoff.status if handoff else None,
+        messages=[_transcript(m) for m in rows],
+    )
 
 
 # ---------------------------------------------------------------- dashboard page
 
 
-@page_router.get("/dashboard/sales", response_class=HTMLResponse, include_in_schema=False)
+@page_router.get(
+    "/dashboard/sales", response_class=HTMLResponse, include_in_schema=False
+)
 async def sales_dashboard():
     """The page carries no data; it calls the authenticated routes above with a key the user pastes."""
     nonce = secrets.token_urlsafe(16)

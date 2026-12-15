@@ -2,7 +2,6 @@ import pytest
 
 from evals import metrics as m
 
-
 RETRIEVED = ["A", "B", "C", "D"]
 
 
@@ -45,7 +44,12 @@ def test_mean_and_rate_ignore_none():
 
 def test_latency_percentiles_appear_only_with_enough_observations():
     few = m.latency_summary([100, 200, 300])
-    assert few["p50"] == 200 and few["p90"] is None and few["p95"] is None and few["p99"] is None
+    assert (
+        few["p50"] == 200
+        and few["p90"] is None
+        and few["p95"] is None
+        and few["p99"] is None
+    )
 
     ten = m.latency_summary(list(range(1, 11)))
     assert ten["p90"] == 9 and ten["p95"] is None
@@ -58,4 +62,11 @@ def test_latency_percentiles_appear_only_with_enough_observations():
 
 
 def test_latency_summary_of_nothing_is_all_none():
-    assert m.latency_summary([]) == {"n": 0, "p50": None, "p90": None, "p95": None, "p99": None, "max": None}
+    assert m.latency_summary([]) == {
+        "n": 0,
+        "p50": None,
+        "p90": None,
+        "p95": None,
+        "p99": None,
+        "max": None,
+    }

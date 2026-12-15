@@ -14,6 +14,7 @@ Safety: the key is displayed only on an interactive terminal. When stdout or
 stdin is not a TTY (e.g. piped, captured, or run from a notebook), the script
 exits immediately *before* any database change, so no key is generated or lost.
 """
+
 import argparse
 import asyncio
 import sys
@@ -114,7 +115,9 @@ async def run(
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Mint an API key for one organization.")
+    parser = argparse.ArgumentParser(
+        description="Mint an API key for one organization."
+    )
     parser.add_argument("--org", required=True, help="organization slug")
     parser.add_argument(
         "--rotate",

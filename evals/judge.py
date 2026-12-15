@@ -79,7 +79,11 @@ def parse_verdict(text: str) -> JudgeVerdict:
             return JudgeVerdict(ok=False, error=f"missing or invalid score for {name}")
         raw_scores[name] = score
 
-    claims = data["faithfulness"].get("unsupported_claims", []) if isinstance(data["faithfulness"], dict) else []
+    claims = (
+        data["faithfulness"].get("unsupported_claims", [])
+        if isinstance(data["faithfulness"], dict)
+        else []
+    )
     claims = [str(c)[:300] for c in claims if isinstance(c, str)][:10]
     explanation = data.get("explanation")
     return JudgeVerdict(
@@ -98,7 +102,9 @@ def build_judge_input(
     expect_abstain: bool,
     reply: str,
 ) -> list[dict]:
-    facts = [" or ".join(part.strip() for part in fact.split("|")) for fact in required_facts]
+    facts = [
+        " or ".join(part.strip() for part in fact.split("|")) for fact in required_facts
+    ]
     body = (
         f"Visitor question:\n{question}\n\n"
         "Knowledge-base context given to the assistant:\n"
@@ -126,9 +132,13 @@ class Judge:
         expect_abstain: bool,
         reply: str,
     ) -> JudgeVerdict:
-        history = build_judge_input(question, context, required_facts, expect_abstain, reply)
+        history = build_judge_input(
+            question, context, required_facts, expect_abstain, reply
+        )
         try:
             response = await self._llm.generate(JUDGE_SYSTEM_PROMPT, history)
         except Exception as error:  # a provider failure must not abort the run
-            return JudgeVerdict(ok=False, error=f"judge call failed: {type(error).__name__}")
+            return JudgeVerdict(
+                ok=False, error=f"judge call failed: {type(error).__name__}"
+            )
         return parse_verdict(response.text)

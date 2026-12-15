@@ -151,14 +151,18 @@ async def test_interactive_creation_shows_the_key_once_then_clears_the_screen(
 
 # --- [real-DB] closed stdin at the confirmation prompt still clears -----------
 @pytest.mark.anyio
-async def test_screen_is_cleared_even_if_the_confirmation_prompt_fails(temp_org, fake_key):
+async def test_screen_is_cleared_even_if_the_confirmation_prompt_fails(
+    temp_org, fake_key
+):
     slug, _, _ = temp_org
     stdout = Terminal()
 
     def closed_stdin(_prompt=""):
         raise EOFError
 
-    await create_api_key.run(slug, False, stdin=Terminal(), stdout=stdout, wait=closed_stdin)
+    await create_api_key.run(
+        slug, False, stdin=Terminal(), stdout=stdout, wait=closed_stdin
+    )
 
     assert create_api_key.CLEAR_SCREEN in stdout.getvalue()
 
@@ -171,7 +175,9 @@ async def test_existing_key_is_not_overwritten_without_rotate(temp_org, fake_key
     stdout = Terminal()
 
     with pytest.raises(SystemExit) as refusal:
-        await create_api_key.run(slug, False, stdin=Terminal(), stdout=stdout, wait=lambda _="": "")
+        await create_api_key.run(
+            slug, False, stdin=Terminal(), stdout=stdout, wait=lambda _="": ""
+        )
 
     assert "--rotate" in str(refusal.value)
     assert FAKE_KEY not in stdout.getvalue()
@@ -185,7 +191,9 @@ async def test_interactive_rotation_replaces_the_key(temp_org, fake_key):
     await set_hash(hash_api_key(OLD_KEY))
     stdout = Terminal()
 
-    await create_api_key.run(slug, True, stdin=Terminal(), stdout=stdout, wait=lambda _="": "")
+    await create_api_key.run(
+        slug, True, stdin=Terminal(), stdout=stdout, wait=lambda _="": ""
+    )
 
     assert await stored_hash() == hash_api_key(FAKE_KEY)
     assert stdout.getvalue().count(FAKE_KEY) == 1

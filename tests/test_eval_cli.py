@@ -1,8 +1,5 @@
-import json
-
-import pytest
-
-from evals import baseline, run as cli, store
+from evals import baseline, store
+from evals import run as cli
 from evals.schema import load_dataset
 
 GOLDEN = "evals/datasets/nimbuscrm_golden_v1.jsonl"
@@ -17,9 +14,26 @@ def test_full_mode_and_judge_refuse_to_run_without_explicit_consent(capsys):
 
 
 def test_dry_run_prints_the_cost_plan_and_executes_nothing(capsys):
-    assert cli.main(["--mode", "full", "--allow-llm", "--judge", "--dry-run", "--max-llm-calls", "10"]) == 0
+    assert (
+        cli.main(
+            [
+                "--mode",
+                "full",
+                "--allow-llm",
+                "--judge",
+                "--dry-run",
+                "--max-llm-calls",
+                "10",
+            ]
+        )
+        == 0
+    )
     out = capsys.readouterr().out
-    assert "Estimated LLM calls" in out and "hard cap 10" in out and "stop as 'partial'" in out
+    assert (
+        "Estimated LLM calls" in out
+        and "hard cap 10" in out
+        and "stop as 'partial'" in out
+    )
     assert "Dry run" in out
 
 
@@ -38,7 +52,9 @@ def test_bad_dataset_exits_with_a_usage_error(tmp_path, capsys):
     assert "dataset error" in capsys.readouterr().err
 
 
-def test_policy_snapshot_reports_every_decision_open_when_no_approvals_file_exists(tmp_path):
+def test_policy_snapshot_reports_every_decision_open_when_no_approvals_file_exists(
+    tmp_path,
+):
     """EVAL-01: a run's policy snapshot must never fabricate an approval - with no
     policy_approvals.csv present (the real state throughout Phases 4J-4N), every decision
     id must come back 'open', matching evals.review_policy.status() exactly."""
@@ -58,7 +74,9 @@ def test_policy_snapshot_reflects_a_real_recorded_approval(tmp_path):
 
     from evals import review_policy
 
-    with (tmp_path / review_policy.APPROVALS_FILE).open("w", newline="", encoding="utf-8") as handle:
+    with (tmp_path / review_policy.APPROVALS_FILE).open(
+        "w", newline="", encoding="utf-8"
+    ) as handle:
         writer = csv.writer(handle)
         writer.writerow(review_policy.COLUMNS)
         writer.writerow(["C3", "owner", "2026-11-01", "doc-link"])
@@ -78,10 +96,23 @@ def test_prompt_fingerprint_is_stable_and_changes_with_content():
 
 def _write_run(results_dir, run_id, pass_rate_value):
     run = {
-        "run_id": run_id, "status": "completed", "mode": "full", "organization_id": "o",
-        "dataset": {"sha256": "s"}, "model": {"name": "m"}, "judge": {"enabled": False},
-        "metrics": {"run.pass_rate": {"value": pass_rate_value, "n": 50, "direction": "higher", "unit": "ratio"}},
-        "latency": {}, "counts": {},
+        "run_id": run_id,
+        "status": "completed",
+        "mode": "full",
+        "organization_id": "o",
+        "dataset": {"sha256": "s"},
+        "model": {"name": "m"},
+        "judge": {"enabled": False},
+        "metrics": {
+            "run.pass_rate": {
+                "value": pass_rate_value,
+                "n": 50,
+                "direction": "higher",
+                "unit": "ratio",
+            }
+        },
+        "latency": {},
+        "counts": {},
     }
     store.write_run(results_dir, run, [], "")
 
@@ -110,7 +141,15 @@ def test_tracing_status_reflects_what_was_actually_active(monkeypatch):
         langsmith_project = "voice-sales-agent-evals"
 
     monkeypatch.setattr(tracing, "_resolve", lambda: False)
-    assert run_module._tracing_status(Settings()) == {"enabled": False, "project": None, "content": False}
+    assert run_module._tracing_status(Settings()) == {
+        "enabled": False,
+        "project": None,
+        "content": False,
+    }
     monkeypatch.setattr(tracing, "_resolve", lambda: True)
     monkeypatch.setattr(tracing, "_trace_content", False)
-    assert run_module._tracing_status(Settings()) == {"enabled": True, "project": "voice-sales-agent-evals", "content": False}
+    assert run_module._tracing_status(Settings()) == {
+        "enabled": True,
+        "project": "voice-sales-agent-evals",
+        "content": False,
+    }

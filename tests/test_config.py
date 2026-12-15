@@ -71,7 +71,9 @@ def test_database_url_must_use_the_async_driver():
 
 def test_database_url_rejects_sslmode_because_asyncpg_rejects_it():
     with pytest.raises(ValidationError) as error:
-        build(database_url="postgresql+asyncpg://u:p@host.example.com/db?sslmode=require")
+        build(
+            database_url="postgresql+asyncpg://u:p@host.example.com/db?sslmode=require"
+        )
     assert "sslmode" in str(error.value)
 
 
@@ -91,11 +93,20 @@ def test_deepgram_provider_requires_its_api_key():
         build(tts_provider="deepgram")
     assert "DEEPGRAM_API_KEY" in str(error.value)
 
-    assert build(tts_provider="deepgram", deepgram_api_key="k").tts_provider == "deepgram"
+    assert (
+        build(tts_provider="deepgram", deepgram_api_key="k").tts_provider == "deepgram"
+    )
 
 
 def test_redis_password_is_required_only_when_redis_is_enabled(monkeypatch):
-    for name in ("DATABASE_URL", "POSTGRES_USER", "POSTGRES_PASSWORD", "POSTGRES_DB", "REDIS_ENABLED", "REDIS_PASSWORD"):
+    for name in (
+        "DATABASE_URL",
+        "POSTGRES_USER",
+        "POSTGRES_PASSWORD",
+        "POSTGRES_DB",
+        "REDIS_ENABLED",
+        "REDIS_PASSWORD",
+    ):
         monkeypatch.delenv(name, raising=False)
     with pytest.raises(ValidationError):
         Settings(_env_file=None, **LOCAL_DB, **LLM)

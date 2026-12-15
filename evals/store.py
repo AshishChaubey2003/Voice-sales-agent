@@ -63,7 +63,9 @@ def is_valid_run_id(run_id: str) -> bool:
 
 def _atomic_write(path: Path, text: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    fd, temp_name = tempfile.mkstemp(dir=path.parent, prefix=".tmp-", suffix=path.suffix)
+    fd, temp_name = tempfile.mkstemp(
+        dir=path.parent, prefix=".tmp-", suffix=path.suffix
+    )
     try:
         with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as handle:
             handle.write(text)
@@ -74,7 +76,9 @@ def _atomic_write(path: Path, text: str) -> None:
         raise
 
 
-def write_run(results_dir: str | Path, run: dict, cases: list[dict], summary_md: str) -> Path:
+def write_run(
+    results_dir: str | Path, run: dict, cases: list[dict], summary_md: str
+) -> Path:
     run_id = run["run_id"]
     if not is_valid_run_id(run_id):
         raise ValueError("invalid run id")
@@ -122,7 +126,9 @@ def load_cases(results_dir: str | Path, run_id: str) -> list[dict]:
     return cases
 
 
-def list_runs(results_dir: str | Path, organization_id: str | None = None) -> list[dict]:
+def list_runs(
+    results_dir: str | Path, organization_id: str | None = None
+) -> list[dict]:
     """Newest first. When organization_id is given, only that organization's runs."""
     root = Path(results_dir)
     if not root.is_dir():
@@ -134,7 +140,10 @@ def list_runs(results_dir: str | Path, organization_id: str | None = None) -> li
         run = load_run(root, child.name)
         if run is None:
             continue
-        if organization_id is not None and run.get("organization_id") != organization_id:
+        if (
+            organization_id is not None
+            and run.get("organization_id") != organization_id
+        ):
             continue
         runs.append(run)
     runs.sort(key=lambda r: r.get("started_at", ""), reverse=True)
@@ -175,12 +184,16 @@ def save_baseline(baselines_dir: str | Path, name: str, run: dict) -> Path:
     }
     keep["baseline_name"] = name
     path = baseline_path(baselines_dir, name)
-    _atomic_write(path, json.dumps(deep_scrub(keep), ensure_ascii=False, indent=2) + "\n")
+    _atomic_write(
+        path, json.dumps(deep_scrub(keep), ensure_ascii=False, indent=2) + "\n"
+    )
     return path
 
 
 def load_baseline(baselines_dir: str | Path, name: str) -> dict | None:
     try:
-        return json.loads(baseline_path(baselines_dir, name).read_text(encoding="utf-8"))
+        return json.loads(
+            baseline_path(baselines_dir, name).read_text(encoding="utf-8")
+        )
     except (FileNotFoundError, json.JSONDecodeError, OSError, ValueError):
         return None

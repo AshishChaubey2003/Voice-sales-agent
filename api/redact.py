@@ -10,7 +10,10 @@ import re
 
 _PATTERNS = [
     ("EMAIL", re.compile(r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}")),
-    ("SECRET", re.compile(r"\b(?:sk|gsk|lsv2_pt|lsv2_sk|ghp|xox[abp])[-_][A-Za-z0-9_\-]{12,}")),
+    (
+        "SECRET",
+        re.compile(r"\b(?:sk|gsk|lsv2_pt|lsv2_sk|ghp|xox[abp])[-_][A-Za-z0-9_\-]{12,}"),
+    ),
     ("SECRET", re.compile(r"\bAIza[0-9A-Za-z_\-]{30,}")),
     ("SECRET", re.compile(r"(?i)\bbearer\s+[A-Za-z0-9._\-]{16,}")),
     ("DBURL", re.compile(r"\b[a-z][a-z0-9+.\-]*://[^\s:/@]+:[^\s@]+@[^\s]+")),

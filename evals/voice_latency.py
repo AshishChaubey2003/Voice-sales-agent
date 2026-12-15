@@ -13,7 +13,13 @@ from evals.metrics import latency_summary
 
 ROLE_METRICS = {
     "user": ["stt_ttfb_ms"],
-    "assistant": ["rag_ms", "llm_ttfb_ms", "tts_ttfb_ms", "voice_to_voice_ms", "first_speech_ms"],
+    "assistant": [
+        "rag_ms",
+        "llm_ttfb_ms",
+        "tts_ttfb_ms",
+        "voice_to_voice_ms",
+        "first_speech_ms",
+    ],
 }
 REPORT_ORDER = [
     "stt_ttfb_ms",
@@ -52,10 +58,16 @@ def summarize_voice_latency(rows) -> dict:
 
     return {
         "configs": {
-            label: {key: latency_summary(groups[label][key]) for key in REPORT_ORDER if groups[label][key]}
+            label: {
+                key: latency_summary(groups[label][key])
+                for key in REPORT_ORDER
+                if groups[label][key]
+            }
             for label in sorted(groups)
         },
         "assistant_turns": assistant_turns,
         "interrupted_turns": interrupted,
-        "interruption_rate": (interrupted / assistant_turns) if assistant_turns else None,
+        "interruption_rate": (interrupted / assistant_turns)
+        if assistant_turns
+        else None,
     }

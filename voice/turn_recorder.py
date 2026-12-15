@@ -77,7 +77,9 @@ class VoiceTurnRecorder:
         elif "TTS" in name and self._tts_ms is None:
             self._tts_ms = ms
 
-    def record_service_metric(self, kind: str, processor_name: str, seconds: float | None) -> None:
+    def record_service_metric(
+        self, kind: str, processor_name: str, seconds: float | None
+    ) -> None:
         """Pipecat's processing time, time to first answer token (LLM) and time to first audible audio (TTS).
 
         ``processing`` is added up over the turn: a turn can call the LLM twice (tool call, then answer) and
@@ -128,8 +130,12 @@ class VoiceTurnRecorder:
     ) -> None:
         """Where the retrieval step's time went, whether a search failed, and the LangSmith run id if one exists."""
         try:
-            self._rag_search_ms = search_ms if isinstance(search_ms, int) and search_ms >= 0 else None
-            self._rag_rewrite_ms = rewrite_ms if isinstance(rewrite_ms, int) and rewrite_ms >= 0 else None
+            self._rag_search_ms = (
+                search_ms if isinstance(search_ms, int) and search_ms >= 0 else None
+            )
+            self._rag_rewrite_ms = (
+                rewrite_ms if isinstance(rewrite_ms, int) and rewrite_ms >= 0 else None
+            )
             self._rag_error = True if error else None
             self._trace_run_id = str(trace_run_id) if trace_run_id else None
         except Exception:
@@ -147,21 +153,30 @@ class VoiceTurnRecorder:
                 return
             self._breakdown = parts
             measured_from = getattr(breakdown, "measured_from", None)
-            self._breakdown_from = str(getattr(measured_from, "value", measured_from) or "") or None
+            self._breakdown_from = (
+                str(getattr(measured_from, "value", measured_from) or "") or None
+            )
             aggregation = getattr(breakdown, "text_aggregation", None)
-            self._text_aggregation_ms = _to_ms(getattr(aggregation, "duration_secs", None))
+            self._text_aggregation_ms = _to_ms(
+                getattr(aggregation, "duration_secs", None)
+            )
         except Exception:
             return
 
     async def user_turn_finished(self, text: str | None) -> None:
-        metrics = {"stt_ttfb_ms": self._stt_ms, "stt_processing_ms": self._stt_processing_ms}
+        metrics = {
+            "stt_ttfb_ms": self._stt_ms,
+            "stt_processing_ms": self._stt_processing_ms,
+        }
         self._stt_ms = None
         self._stt_processing_ms = None
         text = (text or "").strip()
         if text:
             await self._save_message("user", text, self._build_latency(metrics))
 
-    async def assistant_turn_finished(self, text: str | None, interrupted: bool) -> None:
+    async def assistant_turn_finished(
+        self, text: str | None, interrupted: bool
+    ) -> None:
         metrics = {
             "llm_ttfb_ms": self._llm_ms,
             "llm_ttfat_ms": self._llm_ttfat_ms,

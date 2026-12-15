@@ -25,7 +25,8 @@ def test_top_k_limits_number_of_results():
     hits = [make_chunk(str(i)) for i in range(6)]
 
     assert len(rrf_fuse(hits, [], top_k=4)) == 4
-    
+
+
 def test_distance_gate_drops_far_chunks_and_their_keyword_matches():
     near = make_chunk("near")
     near.vector_distance = 0.2
@@ -33,7 +34,9 @@ def test_distance_gate_drops_far_chunks_and_their_keyword_matches():
     far.vector_distance = 0.5
     far_keyword_match = make_chunk("far")
 
-    vector_hits, keyword_hits = gate_by_distance([near, far], [far_keyword_match], max_distance=0.3)
+    vector_hits, keyword_hits = gate_by_distance(
+        [near, far], [far_keyword_match], max_distance=0.3
+    )
 
     assert [hit.heading for hit in vector_hits] == ["near"]
-    assert keyword_hits == []    
+    assert keyword_hits == []

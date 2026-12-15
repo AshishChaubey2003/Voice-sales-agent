@@ -38,15 +38,21 @@ def compare_runs(
     latency_tolerance: float = DEFAULT_LATENCY_TOLERANCE,
 ) -> dict:
     warnings: list[str] = []
-    if current.get("dataset", {}).get("sha256") != baseline.get("dataset", {}).get("sha256"):
-        warnings.append("dataset differs from the baseline's; deltas mix data and behaviour changes")
+    if current.get("dataset", {}).get("sha256") != baseline.get("dataset", {}).get(
+        "sha256"
+    ):
+        warnings.append(
+            "dataset differs from the baseline's; deltas mix data and behaviour changes"
+        )
     if current.get("mode") != baseline.get("mode"):
         warnings.append(
             f"mode differs (baseline {baseline.get('mode')}, current {current.get('mode')})"
         )
     if current.get("model", {}).get("name") != baseline.get("model", {}).get("name"):
         warnings.append("model differs from the baseline's")
-    if bool(current.get("judge", {}).get("enabled")) != bool(baseline.get("judge", {}).get("enabled")):
+    if bool(current.get("judge", {}).get("enabled")) != bool(
+        baseline.get("judge", {}).get("enabled")
+    ):
         warnings.append("judge was enabled in only one of the two runs")
 
     rows: list[dict] = []
@@ -73,7 +79,11 @@ def compare_runs(
         ):
             row["delta"] = cur["value"] - base["value"]
             row["status"] = _classify(
-                cur["direction"], base["value"], cur["value"], rate_tolerance, relative=False
+                cur["direction"],
+                base["value"],
+                cur["value"],
+                rate_tolerance,
+                relative=False,
             )
         rows.append(row)
 

@@ -51,15 +51,21 @@ def _resolve() -> bool:
 
         # The SDK reads these from the process environment, not from .env.
         os.environ.setdefault("LANGSMITH_TRACING", "true")
-        os.environ.setdefault("LANGSMITH_API_KEY", settings.langsmith_api_key.get_secret_value())
+        os.environ.setdefault(
+            "LANGSMITH_API_KEY", settings.langsmith_api_key.get_secret_value()
+        )
         os.environ.setdefault("LANGSMITH_PROJECT", settings.langsmith_project)
         if settings.langsmith_endpoint:
             os.environ.setdefault("LANGSMITH_ENDPOINT", settings.langsmith_endpoint)
         _trace_content = bool(settings.langsmith_trace_content)
         _enabled = True
-        logger.info("LangSmith tracing enabled (project %s)", settings.langsmith_project)
+        logger.info(
+            "LangSmith tracing enabled (project %s)", settings.langsmith_project
+        )
     except ImportError:
-        logger.warning("LANGSMITH_TRACING is set but the 'langsmith' package is not installed")
+        logger.warning(
+            "LANGSMITH_TRACING is set but the 'langsmith' package is not installed"
+        )
     except Exception:
         # Misconfiguration must never take the request path down.
         logger.warning("LangSmith tracing disabled: configuration could not be read")
@@ -207,7 +213,13 @@ def turn_trace(
                 metadata["app_env"] = get_settings().app_env
             except Exception:
                 pass
-            cm = trace(name=name, run_type="chain", inputs=inputs or {}, metadata=metadata, tags=[channel])
+            cm = trace(
+                name=name,
+                run_type="chain",
+                inputs=inputs or {},
+                metadata=metadata,
+                tags=[channel],
+            )
             turn._run = cm.__enter__()
         except Exception:
             cm = None
@@ -252,7 +264,9 @@ def llm_inputs(inputs: dict) -> dict:
     out = {
         "n_history_messages": len(history),
         "system_prompt_chars": len(inputs.get("system_prompt") or ""),
-        "tools": [t.get("function", {}).get("name") for t in tools if isinstance(t, dict)],
+        "tools": [
+            t.get("function", {}).get("name") for t in tools if isinstance(t, dict)
+        ],
         "tool_choice": inputs.get("tool_choice"),
     }
     if content_allowed():

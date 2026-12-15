@@ -66,7 +66,9 @@ class SmtpNotifier:
     def _send_blocking(self, notice: HandoffNotice) -> None:
         s = self._settings
         message = build_message(s, notice)
-        with smtplib.SMTP(s.smtp_host, s.smtp_port, timeout=SMTP_TIMEOUT_SECONDS) as client:
+        with smtplib.SMTP(
+            s.smtp_host, s.smtp_port, timeout=SMTP_TIMEOUT_SECONDS
+        ) as client:
             if s.smtp_use_starttls:
                 client.starttls(context=ssl.create_default_context())
             if s.smtp_username and s.smtp_password:

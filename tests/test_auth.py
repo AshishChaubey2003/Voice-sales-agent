@@ -15,6 +15,7 @@ Covered:
   5. Org A cannot WRITE to org B's conversation (no message is persisted)
   6. Lead capture still enforces the server-side consent gate
 """
+
 import json
 import uuid
 
@@ -49,7 +50,9 @@ class ScriptedLLM:
 
     async def generate(self, system_prompt, history, tools=None, tool_choice=None):
         reply = self.replies.pop(0)
-        return reply if isinstance(reply, LLMReply) else LLMReply(text=reply, latency_ms=1)
+        return (
+            reply if isinstance(reply, LLMReply) else LLMReply(text=reply, latency_ms=1)
+        )
 
 
 def fake_search(chunks=None):
@@ -63,7 +66,9 @@ def lead_tool_call(**arguments):
     return LLMReply(
         text="",
         latency_ms=1,
-        tool_calls=[ToolCall(id="call_1", name="save_lead", arguments=json.dumps(arguments))],
+        tool_calls=[
+            ToolCall(id="call_1", name="save_lead", arguments=json.dumps(arguments))
+        ],
     )
 
 
@@ -102,7 +107,9 @@ async def two_tenants():
             )
             session.add(org)
             await session.flush()
-            agent = Agent(organization_id=org.id, name=f"{name} Agent", system_prompt="Be brief.")
+            agent = Agent(
+                organization_id=org.id, name=f"{name} Agent", system_prompt="Be brief."
+            )
             session.add(agent)
             await session.commit()
             created.append(org.id)
@@ -111,7 +118,9 @@ async def two_tenants():
     a = await make_org("OrgA")
     b = await make_org("OrgB")
 
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+    async with AsyncClient(
+        transport=ASGITransport(app=app), base_url="http://test"
+    ) as client:
         yield client, session_factory, a, b
 
     async with session_factory() as session:
@@ -137,7 +146,9 @@ async def test_missing_api_key_is_rejected(two_tenants):
     client, _, a, _ = two_tenants
     app.dependency_overrides[get_llm] = lambda: FakeLLM()
 
-    response = await client.post("/v1/conversations", json={"agent_id": str(a.agent_id)})
+    response = await client.post(
+        "/v1/conversations", json={"agent_id": str(a.agent_id)}
+    )
 
     assert response.status_code == 401
     assert response.headers.get("www-authenticate") == "Bearer"
@@ -211,7 +222,9 @@ async def test_org_cannot_write_to_another_orgs_conversation(two_tenants):
     async with session_factory() as session:
         messages = (
             await session.scalars(
-                select(Message).where(Message.conversation_id == uuid.UUID(b_conversation))
+                select(Message).where(
+                    Message.conversation_id == uuid.UUID(b_conversation)
+                )
             )
         ).all()
     assert messages == []
@@ -221,7 +234,9 @@ async def test_org_cannot_write_to_another_orgs_conversation(two_tenants):
 @pytest.mark.anyio
 async def test_lead_capture_still_enforces_consent(two_tenants):
     client, session_factory, a, _ = two_tenants
-    app.dependency_overrides[get_knowledge_search] = lambda: fake_search([PRO_PLAN_CHUNK])
+    app.dependency_overrides[get_knowledge_search] = lambda: fake_search(
+        [PRO_PLAN_CHUNK]
+    )
     # The LLM proposes save_lead on the very first turn, before any read-back or
     # consent. The server-side gate must reject it.
     app.dependency_overrides[get_llm] = lambda: ScriptedLLM(
