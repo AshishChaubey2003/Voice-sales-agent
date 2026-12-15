@@ -88,7 +88,11 @@ def print_report(groups) -> None:
             values = groups[label].get(key, [])
             if not values:
                 continue
-            note = "  (few samples, p95 unreliable)" if len(values) < MIN_SAMPLES_FOR_P95 else ""
+            note = (
+                "  (few samples, p95 unreliable)"
+                if len(values) < MIN_SAMPLES_FOR_P95
+                else ""
+            )
             print(
                 f"{key:<22}{len(values):>5}"
                 f"{percentile(values, 50):>10}{percentile(values, 95):>10}{note}"

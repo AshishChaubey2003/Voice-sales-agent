@@ -25,7 +25,7 @@ import json
 import logging
 import time
 from collections import deque
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -94,8 +94,14 @@ class LogAlertSink:
     """Local/test sink: logs a SIMULATED alert. Nothing leaves the process."""
 
     async def send(self, alert: Alert) -> Alert:
-        logger.warning("SIMULATED ALERT (not delivered) %s: %s=%.4g threshold=%.4g n=%d",
-                       alert.rule, alert.metric, alert.value, alert.threshold, alert.samples)
+        logger.warning(
+            "SIMULATED ALERT (not delivered) %s: %s=%.4g threshold=%.4g n=%d",
+            alert.rule,
+            alert.metric,
+            alert.value,
+            alert.threshold,
+            alert.samples,
+        )
         return alert
 
 
@@ -115,7 +121,13 @@ class FileAlertSink:
 class WebhookAlertSink:
     """Posts the alert JSON to a URL. delivered=True only after an HTTP 2xx response."""
 
-    def __init__(self, url: str, *, timeout: float = 5.0, transport: httpx.AsyncBaseTransport | None = None):
+    def __init__(
+        self,
+        url: str,
+        *,
+        timeout: float = 5.0,
+        transport: httpx.AsyncBaseTransport | None = None,
+    ):
         self._url = url
         self._client = httpx.AsyncClient(timeout=timeout, transport=transport)
 
@@ -158,8 +170,15 @@ class OnlineMonitor:
         self._seen_set: set[str] = set()
         self._last_fired: dict[str, float] = {}
         self._worker: asyncio.Task | None = None
-        self.counters = {"submitted": 0, "processed": 0, "duplicates": 0, "dropped": 0,
-                         "alerts_fired": 0, "sink_failures": 0, "hook_failures": 0}
+        self.counters = {
+            "submitted": 0,
+            "processed": 0,
+            "duplicates": 0,
+            "dropped": 0,
+            "alerts_fired": 0,
+            "sink_failures": 0,
+            "hook_failures": 0,
+        }
         self.recent_alerts: deque[dict] = deque(maxlen=20)
 
     # -- producer side (request path) ---------------------------------------
@@ -205,9 +224,9 @@ class OnlineMonitor:
         if self._queue is None:
             return
         for _ in range(1000):
-            if self._queue.empty() and self.counters["processed"] + self.counters["duplicates"] >= (
-                self.counters["submitted"] - self.counters["dropped"]
-            ):
+            if self._queue.empty() and self.counters["processed"] + self.counters[
+                "duplicates"
+            ] >= (self.counters["submitted"] - self.counters["dropped"]):
                 return
             await asyncio.sleep(0.001)
 
@@ -223,13 +242,19 @@ class OnlineMonitor:
         self.counters["processed"] += 1
         if self._judge_hook is not None:
             try:
-                await asyncio.wait_for(self._judge_hook(event), timeout=self._sink_timeout)
+                await asyncio.wait_for(
+                    self._judge_hook(event), timeout=self._sink_timeout
+                )
             except Exception:
                 self.counters["hook_failures"] += 1
         return await self._evaluate_rules()
 
     def metrics(self, organization_id: str | None = None) -> dict[str, Any]:
-        events = [e for e in self._events if organization_id is None or e.organization_id == organization_id]
+        events = [
+            e
+            for e in self._events
+            if organization_id is None or e.organization_id == organization_id
+        ]
         n = len(events)
         llm = [e.llm_ms for e in events if e.llm_ms is not None]
         retrieved = [e for e in events if e.n_sources is not None]
@@ -238,8 +263,16 @@ class OnlineMonitor:
             "samples": n,
             "error_rate": (sum(1 for e in events if not e.ok) / n) if n else None,
             "p95_llm_ms": _percentile(llm, 95) if len(llm) >= 20 else None,
-            "empty_retrieval_rate": (sum(1 for e in retrieved if e.n_sources == 0) / len(retrieved)) if retrieved else None,
-            "lead_rejected_rate": (sum(1 for e in leads if e.lead_status == "rejected") / len(leads)) if leads else None,
+            "empty_retrieval_rate": (
+                sum(1 for e in retrieved if e.n_sources == 0) / len(retrieved)
+            )
+            if retrieved
+            else None,
+            "lead_rejected_rate": (
+                sum(1 for e in leads if e.lead_status == "rejected") / len(leads)
+            )
+            if leads
+            else None,
             "secret_in_reply_count": sum(1 for e in events if e.secret_kinds),
             "llm_samples": len(llm),
         }
@@ -249,16 +282,29 @@ class OnlineMonitor:
         now = self._clock()
         for rule in self._rules:
             value = metrics.get(rule.metric)
-            if value is None or metrics["samples"] < rule.min_samples or value < rule.threshold:
+            if (
+                value is None
+                or metrics["samples"] < rule.min_samples
+                or value < rule.threshold
+            ):
                 continue
             last = self._last_fired.get(rule.name)
             if last is not None and now - last < rule.cooldown_seconds:
                 continue
             self._last_fired[rule.name] = now
-            alert = Alert(rule.name, rule.severity, rule.metric, float(value), rule.threshold,
-                          metrics["samples"], time.time())
+            alert = Alert(
+                rule.name,
+                rule.severity,
+                rule.metric,
+                float(value),
+                rule.threshold,
+                metrics["samples"],
+                time.time(),
+            )
             try:
-                alert = await asyncio.wait_for(self._sink.send(alert), timeout=self._sink_timeout)
+                alert = await asyncio.wait_for(
+                    self._sink.send(alert), timeout=self._sink_timeout
+                )
             except Exception:
                 self.counters["sink_failures"] += 1
                 logger.warning("Alert sink failed for rule %s", rule.name)

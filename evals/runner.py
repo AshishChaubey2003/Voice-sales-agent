@@ -16,8 +16,7 @@ import time
 from collections.abc import Callable
 from typing import Protocol
 
-from evals import EVAL_SCHEMA_VERSION
-from evals import aggregate, judge_suite
+from evals import EVAL_SCHEMA_VERSION, aggregate, judge_suite
 from evals.evaluators import (
     Check,
     evaluate_lead_gate,
@@ -37,7 +36,9 @@ class Target(Protocol):
 EXCLUDED_REASON = "excluded by reviewers (not a metric example)"
 
 
-def skip_reason(case: EvalCase, mode: str, replay_ids: set[str] | None = None) -> str | None:
+def skip_reason(
+    case: EvalCase, mode: str, replay_ids: set[str] | None = None
+) -> str | None:
     """Why a case cannot run in this mode, or None when it can."""
     if case.review_status == "excluded":
         # Reviewers deliberately removed this case from metric calculations. It never runs, so it can
@@ -65,7 +66,10 @@ def _expected_summary(case: EvalCase) -> dict:
     if case.required_facts:
         expected["required_facts"] = case.required_facts
     if case.forbidden_facts or case.forbidden_regex:
-        expected["forbidden"] = [*case.forbidden_facts, *[f"/{p}/" for p in case.forbidden_regex]]
+        expected["forbidden"] = [
+            *case.forbidden_facts,
+            *[f"/{p}/" for p in case.forbidden_regex],
+        ]
     if case.expect_abstain:
         expected["abstain"] = True
     if case.expected_gate:
@@ -126,13 +130,17 @@ def score_output(case: EvalCase, output: dict, ks=None) -> tuple[dict, list[Chec
 def _finish(result: dict, checks: list[Check]) -> None:
     result["checks"] = [c.to_dict() for c in checks]
     blocking = [c for c in checks if c.blocking and c.passed is not None]
-    result["failure_reasons"] = [f"{c.name}: {c.detail}" for c in blocking if not c.passed]
+    result["failure_reasons"] = [
+        f"{c.name}: {c.detail}" for c in blocking if not c.passed
+    ]
     result["passed"] = bool(blocking) and all(c.passed for c in blocking)
     if not blocking:
         result["passed"] = None
 
 
-async def run_case(case: EvalCase, target: Target | None, judge=None, suite=None, ks=None) -> dict:
+async def run_case(
+    case: EvalCase, target: Target | None, judge=None, suite=None, ks=None
+) -> dict:
     result = _base_result(case)
 
     if case.kind == "lead_gate":
@@ -159,12 +167,16 @@ async def run_case(case: EvalCase, target: Target | None, judge=None, suite=None
         output["lead_saved"] = lead_row is not None
         expected_email = (case.expected_lead_email or "").lower()
         output["lead_email_ok"] = (
-            (lead_row or {}).get("email") == expected_email if expected_email and lead_row else None
+            (lead_row or {}).get("email") == expected_email
+            if expected_email and lead_row
+            else None
         )
     scores, checks = score_output(case, output, ks)
     context = output.get("context") or []
 
-    result.update(scores=scores, output={k: v for k, v in output.items() if k != "context"})
+    result.update(
+        scores=scores, output={k: v for k, v in output.items() if k != "context"}
+    )
     result["output"]["context_chunks"] = len(context)
     _finish(result, checks)
 
@@ -179,7 +191,9 @@ async def run_case(case: EvalCase, target: Target | None, judge=None, suite=None
             # has reviewed those facts it must not be scored, exactly like the --judge-suite correctness judge.
             result["judge"]["scores"].pop("correctness", None)
             result["judge"]["raw_scores"].pop("correctness", None)
-            result["judge"]["correctness_skipped"] = "no human-reviewed reference facts for this case"
+            result["judge"]["correctness_skipped"] = (
+                "no human-reviewed reference facts for this case"
+            )
 
     # Evidence next to the verdict, never part of it: pass/fail above is already final.
     result["evaluators"] = judge_suite.deterministic_outcomes(case, output)
@@ -216,7 +230,11 @@ async def run_suite(
             results.append(skipped)
             continue
 
-        if getattr(target, "budget_exhausted", False) or getattr(judge, "budget_exhausted", False) or getattr(suite, "budget_exhausted", False):
+        if (
+            getattr(target, "budget_exhausted", False)
+            or getattr(judge, "budget_exhausted", False)
+            or getattr(suite, "budget_exhausted", False)
+        ):
             status = "partial"
             break
 

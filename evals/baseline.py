@@ -31,8 +31,12 @@ def main(argv: list[str] | None = None) -> int:
     cmp_cmd = sub.add_parser("compare")
     cmp_cmd.add_argument("run_id")
     cmp_cmd.add_argument("name")
-    cmp_cmd.add_argument("--rate-tolerance", type=float, default=compare.DEFAULT_RATE_TOLERANCE)
-    cmp_cmd.add_argument("--latency-tolerance", type=float, default=compare.DEFAULT_LATENCY_TOLERANCE)
+    cmp_cmd.add_argument(
+        "--rate-tolerance", type=float, default=compare.DEFAULT_RATE_TOLERANCE
+    )
+    cmp_cmd.add_argument(
+        "--latency-tolerance", type=float, default=compare.DEFAULT_LATENCY_TOLERANCE
+    )
     sub.add_parser("list")
     args = parser.parse_args(argv)
 
@@ -44,12 +48,18 @@ def main(argv: list[str] | None = None) -> int:
 
     run = store.load_run(args.results_dir, args.run_id)
     if run is None:
-        print(f"error: run '{args.run_id}' not found in {args.results_dir}", file=sys.stderr)
+        print(
+            f"error: run '{args.run_id}' not found in {args.results_dir}",
+            file=sys.stderr,
+        )
         return 2
     try:
         if args.command == "set":
             if run.get("status") != "completed":
-                print(f"error: run status is '{run.get('status')}'; only completed runs can be baselines", file=sys.stderr)
+                print(
+                    f"error: run status is '{run.get('status')}'; only completed runs can be baselines",
+                    file=sys.stderr,
+                )
                 return 2
             path = store.save_baseline(args.baselines_dir, args.name, run)
             print(f"Saved baseline '{args.name}' from run {args.run_id}: {path}")
@@ -63,13 +73,18 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     result = compare.compare_runs(
-        run, baseline, rate_tolerance=args.rate_tolerance, latency_tolerance=args.latency_tolerance
+        run,
+        baseline,
+        rate_tolerance=args.rate_tolerance,
+        latency_tolerance=args.latency_tolerance,
     )
     for warning in result["warnings"]:
         print(f"warning: {warning}")
     for row in result["metrics"]:
         if row["status"] in ("regression", "improvement"):
-            print(f"{row['status']:<12} {row['name']}: {row['baseline']} -> {row['current']}")
+            print(
+                f"{row['status']:<12} {row['name']}: {row['baseline']} -> {row['current']}"
+            )
     print("Regressions: " + (", ".join(result["regressions"]) or "none"))
     return 1 if result["regressions"] else 0
 

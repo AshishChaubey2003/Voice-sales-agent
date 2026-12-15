@@ -28,38 +28,66 @@ async def main_async(args) -> int:
     try:
         factory = build_session_factory(engine)
         async with factory() as session:
-            org = await session.scalar(select(Organization).where(Organization.slug == args.org))
+            org = await session.scalar(
+                select(Organization).where(Organization.slug == args.org)
+            )
             if org is None:
                 print(f"No organization with slug {args.org!r}.", file=sys.stderr)
                 return 2
             totals = {"selected": 0, "written": 0, "by_status": {}}
             while True:
                 batch = await evaluate_turns(
-                    session, org, conversation_id=args.conversation_id, days=args.days,
-                    force=args.force, limit=args.batch_size,
+                    session,
+                    org,
+                    conversation_id=args.conversation_id,
+                    days=args.days,
+                    force=args.force,
+                    limit=args.batch_size,
                 )
                 totals["selected"] += batch["selected"]
                 totals["written"] += batch["written"]
                 for status, n in batch["by_status"].items():
                     totals["by_status"][status] = totals["by_status"].get(status, 0) + n
                 # force would reselect the same rows forever, so it runs a single batch per call
-                if args.force or batch["selected"] == 0 or batch["written"] == 0 or batch["remaining_pending"] == 0:
+                if (
+                    args.force
+                    or batch["selected"] == 0
+                    or batch["written"] == 0
+                    or batch["remaining_pending"] == 0
+                ):
                     break
-            summary = await summarize_live(session, org, days=args.days or 30, conversation_id=args.conversation_id)
-            print(json.dumps({"this_run": totals, "pending_after": summary["pending"],
-                              "counts": summary["counts"], "pass_rate": summary["pass_rate"]}, indent=2))
+            summary = await summarize_live(
+                session, org, days=args.days or 30, conversation_id=args.conversation_id
+            )
+            print(
+                json.dumps(
+                    {
+                        "this_run": totals,
+                        "pending_after": summary["pending"],
+                        "counts": summary["counts"],
+                        "pass_rate": summary["pass_rate"],
+                    },
+                    indent=2,
+                )
+            )
             return 0
     finally:
         await engine.dispose()
 
 
 def main(argv=None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("--org", required=True, help="organization slug")
     parser.add_argument("--days", type=int, default=30)
     parser.add_argument("--conversation-id", type=uuid.UUID)
     parser.add_argument("--batch-size", type=int, default=MAX_BATCH)
-    parser.add_argument("--force", action="store_true", help="re-evaluate turns that already have a result")
+    parser.add_argument(
+        "--force",
+        action="store_true",
+        help="re-evaluate turns that already have a result",
+    )
     return asyncio.run(main_async(parser.parse_args(argv)))
 
 

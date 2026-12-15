@@ -110,7 +110,9 @@ def test_unknown_ssl_mode_in_the_database_url_is_refused_everywhere():
 
 def test_malformed_database_url_error_does_not_echo_the_url():
     with pytest.raises(ValidationError) as error:
-        production(database_url=f"postgresql+asyncpg://app_user:{PASSWORD}@db.example.com:notaport/voice?ssl=require")
+        production(
+            database_url=f"postgresql+asyncpg://app_user:{PASSWORD}@db.example.com:notaport/voice?ssl=require"
+        )
     assert PASSWORD not in describe_settings_error(error.value)
 
 

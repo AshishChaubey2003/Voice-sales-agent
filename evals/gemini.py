@@ -32,11 +32,26 @@ _NOT_RETRIED = (httpx.ReadTimeout, httpx.WriteTimeout)
 
 
 _MODEL_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{1,99}$")
-_PLACEHOLDER_WORDS = ("model-id", "model_id", "modelid", "your-model", "your_model", "placeholder",
-                      "changeme", "change-me", "replace-me", "example", "from-ai-studio", "todo", "xxx")
-SETUP_HINT = ("set GEMINI_JUDGE_MODEL to a model id your API key can use "
-              "(look it up in Google AI Studio), e.g. a line `GEMINI_JUDGE_MODEL=<id>` in .env "
-              "with the angle brackets removed")
+_PLACEHOLDER_WORDS = (
+    "model-id",
+    "model_id",
+    "modelid",
+    "your-model",
+    "your_model",
+    "placeholder",
+    "changeme",
+    "change-me",
+    "replace-me",
+    "example",
+    "from-ai-studio",
+    "todo",
+    "xxx",
+)
+SETUP_HINT = (
+    "set GEMINI_JUDGE_MODEL to a model id your API key can use "
+    "(look it up in Google AI Studio), e.g. a line `GEMINI_JUDGE_MODEL=<id>` in .env "
+    "with the angle brackets removed"
+)
 
 
 def model_id_problem(model: str | None) -> str | None:
@@ -91,7 +106,9 @@ class GeminiJudgeLLM:
             transport=transport,
         )
 
-    async def generate(self, system_prompt, history, tools=None, tool_choice=None) -> LLMReply:
+    async def generate(
+        self, system_prompt, history, tools=None, tool_choice=None
+    ) -> LLMReply:
         body = {
             "systemInstruction": {"parts": [{"text": system_prompt}]},
             "contents": [
@@ -111,14 +128,18 @@ class GeminiJudgeLLM:
         for attempt in range(self._max_retries + 1):
             try:
                 response = await self._client.post(self._url, json=body)
-            except _NOT_RETRIED as error:
+            except _NOT_RETRIED:
                 # The request reached Google and may already be running (and billed). Sending it
                 # again would only double the cost of a slow answer, so a read/write timeout is final.
-                raise LLMError(f"gemini_timeout_{self.timeout_seconds:g}s_{attempt + 1}_attempt_no_retry") from None
+                raise LLMError(
+                    f"gemini_timeout_{self.timeout_seconds:g}s_{attempt + 1}_attempt_no_retry"
+                ) from None
             except httpx.HTTPError as error:
                 # Connection-level failures (the request never got an answer) are safe to retry.
                 if attempt >= self._max_retries:
-                    raise LLMError(f"{type(error).__name__}_after_{attempt + 1}_attempts") from None
+                    raise LLMError(
+                        f"{type(error).__name__}_after_{attempt + 1}_attempts"
+                    ) from None
                 await self._sleep(2**attempt)
                 continue
             if response.status_code in _RETRY_STATUSES and attempt < self._max_retries:
@@ -156,12 +177,15 @@ class GeminiJudgeLLM:
         await self._client.aclose()
 
 
-def build_gemini_judge_llm(settings, model_override: str | None = None) -> GeminiJudgeLLM:
+def build_gemini_judge_llm(
+    settings, model_override: str | None = None
+) -> GeminiJudgeLLM:
     """From project settings. Raises ValueError (no secrets in the message) when unconfigured."""
     key = settings.gemini_api_key.get_secret_value() if settings.gemini_api_key else ""
     return GeminiJudgeLLM(
         api_key=key,
         model=model_override or settings.gemini_judge_model or "",
         # Judge-only setting. The chat timeout (LLM_TIMEOUT_SECONDS) is deliberately not used here.
-        timeout_seconds=getattr(settings, "gemini_judge_timeout_seconds", None) or DEFAULT_TIMEOUT_SECONDS,
+        timeout_seconds=getattr(settings, "gemini_judge_timeout_seconds", None)
+        or DEFAULT_TIMEOUT_SECONDS,
     )

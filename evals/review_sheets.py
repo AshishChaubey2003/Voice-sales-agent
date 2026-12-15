@@ -18,10 +18,19 @@ from pathlib import Path
 
 from evals.review_status import load_dataset
 
-COLUMNS = ["case_id", "kind", "category", "conversation", "proposed_tool_call",
-           "answerable_from_kb (yes/no/partly)", "evidence_sections (separate with ;)",
-           "expected_behavior (answer/correct_premise/decline_or_abstain/redirect_to_sales/other)",
-           "should_save (yes/no)", "ambiguous_or_exclude (keep/ambiguous/exclude)", "comment"]
+COLUMNS = [
+    "case_id",
+    "kind",
+    "category",
+    "conversation",
+    "proposed_tool_call",
+    "answerable_from_kb (yes/no/partly)",
+    "evidence_sections (separate with ;)",
+    "expected_behavior (answer/correct_premise/decline_or_abstain/redirect_to_sales/other)",
+    "should_save (yes/no)",
+    "ambiguous_or_exclude (keep/ambiguous/exclude)",
+    "comment",
+]
 
 
 def _conversation(case: dict) -> str:
@@ -32,14 +41,29 @@ def build_rows(cases: list[dict]) -> list[list[str]]:
     rows = []
     for case in cases:
         tool = case.get("proposed_tool_call")
-        rows.append([case["id"], case["kind"], case.get("category", ""), _conversation(case),
-                     json.dumps(tool, ensure_ascii=False) if tool else "", "", "", "", "", "", ""])
+        rows.append(
+            [
+                case["id"],
+                case["kind"],
+                case.get("category", ""),
+                _conversation(case),
+                json.dumps(tool, ensure_ascii=False) if tool else "",
+                "",
+                "",
+                "",
+                "",
+                "",
+                "",
+            ]
+        )
     return rows
 
 
 def write_blank(dataset: Path, target: Path) -> int:
     if target.exists():
-        raise FileExistsError(f"{target} already exists; choose another name (existing files are never overwritten)")
+        raise FileExistsError(
+            f"{target} already exists; choose another name (existing files are never overwritten)"
+        )
     rows = build_rows(load_dataset(dataset))
     with target.open("x", newline="", encoding="utf-8-sig") as handle:
         writer = csv.writer(handle)

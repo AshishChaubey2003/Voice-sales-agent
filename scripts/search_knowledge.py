@@ -31,11 +31,17 @@ async def run(question: str, org_slug: str) -> None:
 
     print(f"\nQuestion: {question}  ({result.elapsed_ms} ms)\n")
     if not result.chunks:
-        print(f"No relevant chunks (nothing within distance {settings.rag_max_distance}).")
+        print(
+            f"No relevant chunks (nothing within distance {settings.rag_max_distance})."
+        )
     for position, chunk in enumerate(result.chunks, start=1):
-        distance = f"{chunk.vector_distance:.3f}" if chunk.vector_distance is not None else "-"
+        distance = (
+            f"{chunk.vector_distance:.3f}" if chunk.vector_distance is not None else "-"
+        )
         rank = f"{chunk.keyword_rank:.3f}" if chunk.keyword_rank is not None else "-"
-        print(f"[{position}] {chunk.heading}  (vector distance {distance}, keyword rank {rank})")
+        print(
+            f"[{position}] {chunk.heading}  (vector distance {distance}, keyword rank {rank})"
+        )
         print(f"    {chunk.content[:150]}")
 
 

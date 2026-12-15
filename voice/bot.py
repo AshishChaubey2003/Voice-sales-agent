@@ -39,8 +39,6 @@ from voice.ice import (
     describe_ice_env,
     production_config_errors,
 )
-
-ALLOWED_ORIGINS_ENV_VAR = "PIPECAT_ALLOWED_ORIGINS"
 from voice.lead_tool import (
     VOICE_LEAD_RULES,
     PendingLeadSaves,
@@ -53,6 +51,8 @@ from voice.rag import KnowledgeInjector
 from voice.turn_recorder import VoiceTurnRecorder
 from voice.voice_auth import install_voice_auth, production_token_errors
 
+ALLOWED_ORIGINS_ENV_VAR = "PIPECAT_ALLOWED_ORIGINS"
+
 # One runner process serves every call, so the limiter is shared across calls.
 _call_limiter: CallLimiter | None = None
 
@@ -62,6 +62,7 @@ def get_call_limiter(settings) -> CallLimiter:
     if _call_limiter is None:
         _call_limiter = CallLimiter(settings.voice_max_concurrent_calls)
     return _call_limiter
+
 
 def check_startup_config(settings=None) -> None:
     """Fail fast if the process is misconfigured for a public deployment.
@@ -102,7 +103,9 @@ def check_startup_config(settings=None) -> None:
         # blocked startup as a loud warning instead - this never raises and never changes
         # development behaviour, it only makes the silent gap visible in the startup log.
         would_block = production_config_errors(
-            app_env="production", ice=ice, allowed_origins=os.getenv(ALLOWED_ORIGINS_ENV_VAR)
+            app_env="production",
+            ice=ice,
+            allowed_origins=os.getenv(ALLOWED_ORIGINS_ENV_VAR),
         )
         for msg in would_block:
             logger.warning(
@@ -195,8 +198,7 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
     )
     if blocking:
         raise RuntimeError(
-            "Per-call production check failed (defense-in-depth): "
-            + " ".join(blocking)
+            "Per-call production check failed (defense-in-depth): " + " ".join(blocking)
         )
 
     engine = build_engine()
@@ -227,6 +229,7 @@ async def mark_conversation_ended(session_factory, conversation_id) -> None:
 
 class _SessionState:
     """Mutable state shared between run_session and _run_admitted_session."""
+
     __slots__ = ("conversation_id", "rewriter", "slot_handed_over")
 
     def __init__(self):
@@ -250,7 +253,12 @@ async def run_session(transport, runner_args, settings, session_factory):
     state = _SessionState()
     try:
         await _run_admitted_session(
-            transport, runner_args, settings, session_factory, limiter, state,
+            transport,
+            runner_args,
+            settings,
+            session_factory,
+            limiter,
+            state,
         )
     finally:
         if not state.slot_handed_over:
@@ -264,7 +272,9 @@ async def run_session(transport, runner_args, settings, session_factory):
                     logger.warning("Query rewriter cleanup skipped during shutdown")
 
 
-async def _run_admitted_session(transport, runner_args, settings, session_factory, limiter, state):
+async def _run_admitted_session(
+    transport, runner_args, settings, session_factory, limiter, state
+):
     """The body of a call that has already been admitted by the limiter."""
     async with session_factory() as session:
         agent = await session.scalar(
@@ -431,7 +441,9 @@ async def _run_admitted_session(transport, runner_args, settings, session_factor
         # cancelling it mid-write - a visitor who just said "yes" should not silently lose
         # their lead because they closed the tab at the exact wrong moment. Bounded so a
         # genuinely stuck save can never block shutdown forever.
-        idle = await pending_lead_saves.wait_idle(settings.lead_save_disconnect_grace_secs)
+        idle = await pending_lead_saves.wait_idle(
+            settings.lead_save_disconnect_grace_secs
+        )
         if not idle:
             logger.warning(
                 "Visitor disconnected while a save_lead commit was still in flight after "

@@ -1,9 +1,6 @@
 import uuid
 from datetime import datetime
 
-import uuid
-from datetime import datetime
-
 from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
     Boolean,
@@ -104,7 +101,8 @@ class Message(TimestampMixin, Base):
         ),
         Index("ix_messages_conversation_created", "conversation_id", "created_at"),
     )
-    
+
+
 class KnowledgeDocument(TimestampMixin, Base):
     __tablename__ = "knowledge_documents"
 
@@ -152,9 +150,12 @@ class KnowledgeChunk(TimestampMixin, Base):
             postgresql_using="hnsw",
             postgresql_ops={"embedding": "vector_cosine_ops"},
         ),
-        Index("ix_knowledge_chunks_search_vector", "search_vector", postgresql_using="gin"),
-    ) 
-    
+        Index(
+            "ix_knowledge_chunks_search_vector", "search_vector", postgresql_using="gin"
+        ),
+    )
+
+
 class Lead(TimestampMixin, Base):
     __tablename__ = "leads"
 
@@ -202,20 +203,26 @@ class TurnEvaluation(TimestampMixin, Base):
         ForeignKey("organizations.id", ondelete="CASCADE")
     )
     conversation_id: Mapped[uuid.UUID]
-    message_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("messages.id", ondelete="CASCADE"))
+    message_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("messages.id", ondelete="CASCADE")
+    )
     user_message_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("messages.id", ondelete="SET NULL")
     )
     evaluator_version: Mapped[str] = mapped_column(String(40))
     status: Mapped[str] = mapped_column(String(20))
     correctness: Mapped[str | None] = mapped_column(String(20))
-    correctness_provisional: Mapped[bool] = mapped_column(Boolean, server_default="true")
+    correctness_provisional: Mapped[bool] = mapped_column(
+        Boolean, server_default="true"
+    )
     reference_quality: Mapped[str] = mapped_column(String(20), server_default="none")
     reference_case_id: Mapped[str | None] = mapped_column(String(100))
     dataset_sha256: Mapped[str | None] = mapped_column(String(64))
     ungraded_reason: Mapped[str | None] = mapped_column(Text)
     result: Mapped[dict] = mapped_column(JSONB)
-    evaluated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    evaluated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
 
     __table_args__ = (
         ForeignKeyConstraint(
@@ -223,9 +230,14 @@ class TurnEvaluation(TimestampMixin, Base):
             ["conversations.id", "conversations.organization_id"],
             ondelete="CASCADE",
         ),
-        UniqueConstraint("message_id", "evaluator_version", name="uq_turn_evaluations_message_version"),
+        UniqueConstraint(
+            "message_id",
+            "evaluator_version",
+            name="uq_turn_evaluations_message_version",
+        ),
         CheckConstraint(
-            "status IN ('passed', 'failed', 'ungraded', 'error', 'skipped')", name="status_valid"
+            "status IN ('passed', 'failed', 'ungraded', 'error', 'skipped')",
+            name="status_valid",
         ),
         CheckConstraint(
             "correctness IS NULL OR correctness IN ('correct', 'partial', 'incorrect')",
@@ -254,7 +266,9 @@ class SalesRep(TimestampMixin, Base):
     )
     name: Mapped[str] = mapped_column(String(200))
     email: Mapped[str] = mapped_column(String(320))
-    status: Mapped[str] = mapped_column(String(20), server_default="offline", default="offline")
+    status: Mapped[str] = mapped_column(
+        String(20), server_default="offline", default="offline"
+    )
     status_changed_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
@@ -262,7 +276,9 @@ class SalesRep(TimestampMixin, Base):
     __table_args__ = (
         UniqueConstraint("id", "organization_id"),
         UniqueConstraint("organization_id", "email", name="uq_sales_reps_org_email"),
-        CheckConstraint("status IN ('available', 'busy', 'offline')", name="status_valid"),
+        CheckConstraint(
+            "status IN ('available', 'busy', 'offline')", name="status_valid"
+        ),
         Index("ix_sales_reps_org_status", "organization_id", "status"),
     )
 
@@ -277,7 +293,9 @@ class HandoffRequest(TimestampMixin, Base):
         ForeignKey("organizations.id", ondelete="CASCADE")
     )
     conversation_id: Mapped[uuid.UUID]
-    status: Mapped[str] = mapped_column(String(20), server_default="pending", default="pending")
+    status: Mapped[str] = mapped_column(
+        String(20), server_default="pending", default="pending"
+    )
     reason: Mapped[str | None] = mapped_column(String(300))
     # Short transcript snippet handed to the rep; the full conversation is read through the API.
     context_summary: Mapped[str] = mapped_column(Text, server_default="", default="")
@@ -299,7 +317,8 @@ class HandoffRequest(TimestampMixin, Base):
             ["sales_reps.id", "sales_reps.organization_id"],
         ),
         CheckConstraint(
-            "status IN ('pending', 'assigned', 'resolved', 'cancelled')", name="status_valid"
+            "status IN ('pending', 'assigned', 'resolved', 'cancelled')",
+            name="status_valid",
         ),
         CheckConstraint(
             "notification_status IN ('not_configured', 'sent', 'failed')",
@@ -311,5 +330,7 @@ class HandoffRequest(TimestampMixin, Base):
             unique=True,
             postgresql_where=text("status IN ('pending', 'assigned')"),
         ),
-        Index("ix_handoff_requests_org_status", "organization_id", "status", "created_at"),
+        Index(
+            "ix_handoff_requests_org_status", "organization_id", "status", "created_at"
+        ),
     )

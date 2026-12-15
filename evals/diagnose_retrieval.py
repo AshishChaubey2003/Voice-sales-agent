@@ -63,7 +63,9 @@ def failed_empty_case_ids(cases_jsonl: str) -> list[str]:
     return ids
 
 
-def analyze(candidates: list[tuple[str, float]], expected: list[str], gate: float | None) -> dict:
+def analyze(
+    candidates: list[tuple[str, float]], expected: list[str], gate: float | None
+) -> dict:
     """candidates: (heading, distance) pairs. Sorted here so input order never matters."""
     ranked = sorted(candidates, key=lambda item: item[1])
     result: dict = {"gate": gate, "candidates": [], "expected": []}
@@ -98,7 +100,9 @@ def analyze(candidates: list[tuple[str, float]], expected: list[str], gate: floa
         )
     top = result["candidates"][0] if result["candidates"] else None
     result["top"] = top
-    result["within_gate_count"] = sum(1 for c in result["candidates"] if c["gate"] == "within")
+    result["within_gate_count"] = sum(
+        1 for c in result["candidates"] if c["gate"] == "within"
+    )
     return result
 
 
@@ -162,16 +166,28 @@ async def fetch(case_queries: dict[str, str], org_slug: str):
     out: dict[str, dict] = {}
     try:
         async with build_session_factory(engine)() as session:
-            org = await session.scalar(select(Organization).where(Organization.slug == org_slug))
+            org = await session.scalar(
+                select(Organization).where(Organization.slug == org_slug)
+            )
             if org is None:
                 raise SystemExit(f"Organization '{org_slug}' not found")
             for case_id, query in case_queries.items():
                 vector = await asyncio.to_thread(embed_query, query)
                 base = {"organization_id": org.id, "limit": CANDIDATE_LIMIT}
                 vrows = (
-                    await session.execute(VECTOR_SEARCH, {**base, "query_vector": to_pgvector(vector)})
-                ).mappings().all()
-                krows = (await session.execute(KEYWORD_SEARCH, {**base, "query": query})).mappings().all()
+                    (
+                        await session.execute(
+                            VECTOR_SEARCH, {**base, "query_vector": to_pgvector(vector)}
+                        )
+                    )
+                    .mappings()
+                    .all()
+                )
+                krows = (
+                    (await session.execute(KEYWORD_SEARCH, {**base, "query": query}))
+                    .mappings()
+                    .all()
+                )
                 out[case_id] = {
                     "candidates": [(r["heading"], float(r["distance"])) for r in vrows],
                     "keyword": [r["heading"] for r in krows],
@@ -182,23 +198,41 @@ async def fetch(case_queries: dict[str, str], org_slug: str):
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Show distances behind empty retrievals (read-only).")
-    parser.add_argument("--run", help="results directory of an evaluation run; selects its empty-retrieval failures")
-    parser.add_argument("--case-id", action="append", default=[], help="explicit case id (repeatable)")
+    parser = argparse.ArgumentParser(
+        description="Show distances behind empty retrievals (read-only)."
+    )
+    parser.add_argument(
+        "--run",
+        help="results directory of an evaluation run; selects its empty-retrieval failures",
+    )
+    parser.add_argument(
+        "--case-id", action="append", default=[], help="explicit case id (repeatable)"
+    )
     parser.add_argument("--dataset", default=DEFAULT_DATASET)
     parser.add_argument("--org", default="nimbus-crm-demo")
-    parser.add_argument("--top", type=int, default=4, help="candidates to list per question")
-    parser.add_argument("--json", dest="json_out", help="optionally write the raw findings to this new file")
+    parser.add_argument(
+        "--top", type=int, default=4, help="candidates to list per question"
+    )
+    parser.add_argument(
+        "--json",
+        dest="json_out",
+        help="optionally write the raw findings to this new file",
+    )
     args = parser.parse_args(argv)
 
     from evals.schema import load_dataset
 
     ids = list(args.case_id)
     if args.run:
-        ids += failed_empty_case_ids((Path(args.run) / "cases.jsonl").read_text(encoding="utf-8"))
+        ids += failed_empty_case_ids(
+            (Path(args.run) / "cases.jsonl").read_text(encoding="utf-8")
+        )
     ids = list(dict.fromkeys(ids))
     if not ids:
-        print("No cases selected: pass --run <results dir> or --case-id <id>.", file=sys.stderr)
+        print(
+            "No cases selected: pass --run <results dir> or --case-id <id>.",
+            file=sys.stderr,
+        )
         return 2
 
     dataset = load_dataset(args.dataset)
@@ -218,12 +252,16 @@ def main(argv: list[str] | None = None) -> int:
                 "case_id": case_id,
                 "query": case.query,
                 "expected": case.expected_sources,
-                "analysis": analyze(fetched[case_id]["candidates"], case.expected_sources, gate),
+                "analysis": analyze(
+                    fetched[case_id]["candidates"], case.expected_sources, gate
+                ),
                 "keyword_headings": fetched[case_id]["keyword"],
             }
         )
 
-    print(f"Embedding model: {settings.embedding_model}   configured gate: {gate}   (read-only, no LLM calls)")
+    print(
+        f"Embedding model: {settings.embedding_model}   configured gate: {gate}   (read-only, no LLM calls)"
+    )
     print(render_table(rows, gate))
     for row in rows:
         print(render_detail(row, args.top))

@@ -3,8 +3,8 @@
 Fake SDK tests run everywhere. The real-SDK test records runs in memory through a
 patched client, never touching the network, and skips when langsmith is absent.
 """
+
 import asyncio
-import os
 import sys
 import types
 import uuid
@@ -44,7 +44,10 @@ def fake_trace_module(monkeypatch, fail_on_enter=False):
 
 
 def enable(monkeypatch, **overrides):
-    use_settings(monkeypatch, settings(langsmith_tracing=True, langsmith_api_key="lsv2_x", **overrides))
+    use_settings(
+        monkeypatch,
+        settings(langsmith_tracing=True, langsmith_api_key="lsv2_x", **overrides),
+    )
 
 
 def test_disabled_tracing_is_a_pure_passthrough(monkeypatch):
@@ -62,14 +65,19 @@ def test_enabled_turn_carries_thread_metadata_and_redacted_inputs(monkeypatch):
     enable(monkeypatch)
     record = fake_trace_module(monkeypatch)
     with tracing.turn_trace(
-        "chat_turn", session_id=SESSION, channel="chat", organization_id=ORG,
+        "chat_turn",
+        session_id=SESSION,
+        channel="chat",
+        organization_id=ORG,
         inputs=tracing.turn_inputs("my email is a@b.com"),
     ) as turn:
         assert turn.active
         turn.set_outputs(n_sources=2, lead_status=None)
     kw = record["kwargs"]
     assert kw["metadata"]["session_id"] == str(SESSION)
-    assert kw["metadata"]["channel"] == "chat" and kw["metadata"]["organization_id"] == str(ORG)
+    assert kw["metadata"]["channel"] == "chat" and kw["metadata"][
+        "organization_id"
+    ] == str(ORG)
     assert kw["inputs"] == {"message_chars": 19}
     assert "a@b.com" not in repr(kw)
     assert record["ends"] == [{"outputs": {"n_sources": 2, "lead_status": None}}]
@@ -79,7 +87,9 @@ def test_enabled_turn_carries_thread_metadata_and_redacted_inputs(monkeypatch):
 def test_message_text_only_with_explicit_content_opt_in(monkeypatch):
     enable(monkeypatch, langsmith_trace_content=True)
     record = fake_trace_module(monkeypatch)
-    with tracing.turn_trace("t", session_id=SESSION, channel="chat", inputs=tracing.turn_inputs("hello")):
+    with tracing.turn_trace(
+        "t", session_id=SESSION, channel="chat", inputs=tracing.turn_inputs("hello")
+    ):
         pass
     assert record["kwargs"]["inputs"]["message"] == "hello"
 
@@ -116,9 +126,11 @@ def test_return_inside_the_block_still_closes_the_run(monkeypatch):
             return "reply"
 
     assert handler() == "reply"
-    assert record["ends"] == [{"outputs": {"done": True}}] and record["exit"] == (None, None, None)
-
-
+    assert record["ends"] == [{"outputs": {"done": True}}] and record["exit"] == (
+        None,
+        None,
+        None,
+    )
 
 
 def test_real_sdk_nests_child_runs_under_one_session_without_network(monkeypatch):
@@ -135,7 +147,9 @@ def test_real_sdk_nests_child_runs_under_one_session_without_network(monkeypatch
         def update_run(self, *a, **kw):
             return None
 
-    client = RecordingClient(api_url="http://127.0.0.1:9", api_key="not-a-real-key", auto_batch_tracing=False)
+    client = RecordingClient(
+        api_url="http://127.0.0.1:9", api_key="not-a-real-key", auto_batch_tracing=False
+    )
 
     # Force the module on without reading real settings or a real key.
     monkeypatch.setattr(tracing, "_resolved", True)
@@ -147,8 +161,12 @@ def test_real_sdk_nests_child_runs_under_one_session_without_network(monkeypatch
         return {"n": 1}
 
     async def go():
-        with langsmith.tracing_context(client=client, enabled=True, project_name="unit-test"):
-            with tracing.turn_trace("chat_turn", session_id=SESSION, channel="chat", organization_id=ORG):
+        with langsmith.tracing_context(
+            client=client, enabled=True, project_name="unit-test"
+        ):
+            with tracing.turn_trace(
+                "chat_turn", session_id=SESSION, channel="chat", organization_id=ORG
+            ):
                 await retrieve("x")
 
     asyncio.run(go())

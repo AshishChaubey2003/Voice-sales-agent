@@ -55,7 +55,10 @@ def test_consent_rejects_an_email_that_is_only_a_textual_substring_of_the_read_b
     substring. 'sh@oldcorp.com' is textually contained inside the assistant's actual
     email, but it was never itself read back or confirmed, so it must still fail."""
     history = [
-        {"role": "user", "content": "I'm Priya, sh@oldcorp.com, please have sales call me"},
+        {
+            "role": "user",
+            "content": "I'm Priya, sh@oldcorp.com, please have sales call me",
+        },
         {
             "role": "assistant",
             "content": "Got it, Priya - freshsh@oldcorp.com. May our sales team contact you?",
@@ -76,10 +79,19 @@ def test_invalid_email_is_rejected():
 def _corrected_email_history():
     """Visitor corrects the email; the assistant re-reads back only the corrected one."""
     return [
-        {"role": "user", "content": "I'm Rahul, rahul@old.com, please have sales call me"},
-        {"role": "assistant", "content": "Just to confirm: Rahul, rahul@old.com. May sales contact you?"},
+        {
+            "role": "user",
+            "content": "I'm Rahul, rahul@old.com, please have sales call me",
+        },
+        {
+            "role": "assistant",
+            "content": "Just to confirm: Rahul, rahul@old.com. May sales contact you?",
+        },
         {"role": "user", "content": "No wait, it's rahul@new.com"},
-        {"role": "assistant", "content": "Got it, Rahul, rahul@new.com. May sales contact you?"},
+        {
+            "role": "assistant",
+            "content": "Got it, Rahul, rahul@new.com. May sales contact you?",
+        },
         {"role": "user", "content": "Yes"},
     ]
 
@@ -114,7 +126,10 @@ def test_correction_accepts_a_save_proposing_the_confirmed_email():
 
 def _consented_history():
     return [
-        {"role": "user", "content": "I'm Asha, asha@example.com, please have sales call me"},
+        {
+            "role": "user",
+            "content": "I'm Asha, asha@example.com, please have sales call me",
+        },
         {
             "role": "assistant",
             "content": "To confirm: Asha, asha@example.com. May our sales team contact you?",
@@ -148,7 +163,9 @@ class _FakeSessionWithRaceOnFirstFlush:
         if self.flush_calls == 1:
             # The "other" concurrent call's row is now in place.
             self._row_exists = True
-            raise IntegrityError("INSERT INTO leads ...", {}, Exception("duplicate key value"))
+            raise IntegrityError(
+                "INSERT INTO leads ...", {}, Exception("duplicate key value")
+            )
 
     async def rollback(self):
         self.rollback_calls += 1
@@ -165,7 +182,9 @@ async def test_concurrent_lead_save_is_idempotent_not_an_unhandled_error():
 
     import uuid
 
-    outcome = await save_lead_from_tool(session, uuid.uuid4(), uuid.uuid4(), history, arguments)
+    outcome = await save_lead_from_tool(
+        session, uuid.uuid4(), uuid.uuid4(), history, arguments
+    )
 
     assert outcome == {"status": "saved"}
     assert session.flush_calls == 2

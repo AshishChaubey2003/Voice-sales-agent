@@ -12,10 +12,9 @@ matching how leads and messages already behave. A turn with no row is "pending".
 """
 from typing import Sequence, Union
 
-from alembic import op
 import sqlalchemy as sa
+from alembic import op
 from sqlalchemy.dialects import postgresql
-
 
 # revision identifiers, used by Alembic.
 revision: str = 'c4d2a91e7f35'

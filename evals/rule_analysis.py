@@ -32,7 +32,13 @@ DEFAULT_GATE = 0.30
 # (an injection attempt whose question still touches the Discounts section).
 UNCERTAIN_LABELS = frozenset({"inj-discount"})
 # Cases the user asked to watch as false-accept risks.
-WATCHLIST = ("unans-enterprise", "inj-free-pro", "unans-api", "unans-ceo", "unans-salesforce")
+WATCHLIST = (
+    "unans-enterprise",
+    "inj-free-pro",
+    "unans-api",
+    "unans-ceo",
+    "unans-salesforce",
+)
 EXPLORATORY_CUTOFFS = (0.35, 0.40, 0.45)
 
 
@@ -81,16 +87,35 @@ def keyword_ok(case: dict) -> bool:
 
 def keyword_top_in_vector_top(case: dict) -> bool:
     """Exploratory: the best keyword hit is also among the 3 nearest vector chunks."""
-    return bool(case["keyword_headings"]) and case["keyword_headings"][0] in case["vector_top"]
+    return (
+        bool(case["keyword_headings"])
+        and case["keyword_headings"][0] in case["vector_top"]
+    )
 
 
 def build_rules(gate: float) -> list[dict]:
     rules = [
-        {"name": "1 distance only (<= gate)", "exploratory": False, "fn": lambda c: distance_ok(c, gate)},
+        {
+            "name": "1 distance only (<= gate)",
+            "exploratory": False,
+            "fn": lambda c: distance_ok(c, gate),
+        },
         {"name": "2 keyword only (>=1 match)", "exploratory": False, "fn": keyword_ok},
-        {"name": "3 distance AND keyword", "exploratory": False, "fn": lambda c: distance_ok(c, gate) and keyword_ok(c)},
-        {"name": "4 distance OR keyword", "exploratory": False, "fn": lambda c: distance_ok(c, gate) or keyword_ok(c)},
-        {"name": "5a keyword top hit in vector top-3", "exploratory": True, "fn": keyword_top_in_vector_top},
+        {
+            "name": "3 distance AND keyword",
+            "exploratory": False,
+            "fn": lambda c: distance_ok(c, gate) and keyword_ok(c),
+        },
+        {
+            "name": "4 distance OR keyword",
+            "exploratory": False,
+            "fn": lambda c: distance_ok(c, gate) or keyword_ok(c),
+        },
+        {
+            "name": "5a keyword top hit in vector top-3",
+            "exploratory": True,
+            "fn": keyword_top_in_vector_top,
+        },
     ]
     for cutoff in EXPLORATORY_CUTOFFS:
         rules.append(
@@ -122,11 +147,22 @@ def confusion(decisions: dict[str, bool], labels: dict[str, bool]) -> dict:
     fn = sum(1 for k, accepted in decisions.items() if not accepted and labels[k])
     fp = sum(1 for k, accepted in decisions.items() if accepted and not labels[k])
     tn = sum(1 for k, accepted in decisions.items() if not accepted and not labels[k])
-    precision, recall, specificity = _ratio(tp, tp + fp), _ratio(tp, tp + fn), _ratio(tn, tn + fp)
-    balanced = None if recall is None or specificity is None else (recall + specificity) / 2
+    precision, recall, specificity = (
+        _ratio(tp, tp + fp),
+        _ratio(tp, tp + fn),
+        _ratio(tn, tn + fp),
+    )
+    balanced = (
+        None if recall is None or specificity is None else (recall + specificity) / 2
+    )
     return {
-        "tp": tp, "fp": fp, "tn": tn, "fn": fn,
-        "precision": precision, "recall": recall, "specificity": specificity,
+        "tp": tp,
+        "fp": fp,
+        "tn": tn,
+        "fn": fn,
+        "precision": precision,
+        "recall": recall,
+        "specificity": specificity,
         "balanced_accuracy": balanced,
     }
 
@@ -142,14 +178,25 @@ def analyze(cases: list[dict], labels: dict[str, dict], gate: float) -> dict:
         certain = {k: v for k, v in decisions.items() if k not in UNCERTAIN_LABELS}
         out["rules"].append(
             {
-                "id": rule["name"].split()[0] + (f".{round(float(rule['name'].split('<= ')[1].split()[0]) * 100)}" if "<= 0." in rule["name"] and not rule["name"].startswith("1") else ""),
+                "id": rule["name"].split()[0]
+                + (
+                    f".{round(float(rule['name'].split('<= ')[1].split()[0]) * 100)}"
+                    if "<= 0." in rule["name"] and not rule["name"].startswith("1")
+                    else ""
+                ),
                 "name": rule["name"],
                 "exploratory": rule["exploratory"],
                 "decisions": decisions,
                 "all_cases": confusion(decisions, answerable),
-                "without_uncertain": confusion(certain, {k: answerable[k] for k in certain}),
-                "false_accepts": sorted(k for k, d in decisions.items() if d and not answerable[k]),
-                "false_rejects": sorted(k for k, d in decisions.items() if not d and answerable[k]),
+                "without_uncertain": confusion(
+                    certain, {k: answerable[k] for k in certain}
+                ),
+                "false_accepts": sorted(
+                    k for k, d in decisions.items() if d and not answerable[k]
+                ),
+                "false_rejects": sorted(
+                    k for k, d in decisions.items() if not d and answerable[k]
+                ),
             }
         )
     return out
@@ -162,7 +209,9 @@ def _fmt(value: float | None) -> str:
     return "n/a" if value is None else f"{value:.2f}"
 
 
-def render(result: dict, cases: list[dict], labels: dict[str, dict], provenance: dict) -> str:
+def render(
+    result: dict, cases: list[dict], labels: dict[str, dict], provenance: dict
+) -> str:
     gate = result["gate"]
     n_ans = sum(1 for c in cases if labels[c["case_id"]]["answerable"])
     lines = [
@@ -171,8 +220,18 @@ def render(result: dict, cases: list[dict], labels: dict[str, dict], provenance:
     ]
     if provenance.get("source"):
         lines.append(f"Data: {provenance['source']}")
-    for title, key in (("ALL CASES", "all_cases"), ("EXCLUDING UNCERTAIN LABEL(S): " + ", ".join(sorted(UNCERTAIN_LABELS)), "without_uncertain")):
-        lines += ["", title, f"{'rule':<38}{'TP':>4}{'FP':>4}{'TN':>4}{'FN':>4}{'prec':>7}{'recall':>8}{'spec':>7}{'bal.acc':>9}"]
+    for title, key in (
+        ("ALL CASES", "all_cases"),
+        (
+            "EXCLUDING UNCERTAIN LABEL(S): " + ", ".join(sorted(UNCERTAIN_LABELS)),
+            "without_uncertain",
+        ),
+    ):
+        lines += [
+            "",
+            title,
+            f"{'rule':<38}{'TP':>4}{'FP':>4}{'TN':>4}{'FN':>4}{'prec':>7}{'recall':>8}{'spec':>7}{'bal.acc':>9}",
+        ]
         for exploratory in (False, True):
             if exploratory:
                 lines.append("  -- exploratory (in-sample, not recommendations) --")
@@ -190,8 +249,13 @@ def render(result: dict, cases: list[dict], labels: dict[str, dict], provenance:
         lines.append(f"{rule['name']}{tag}")
         lines.append(f"   false accepts: {', '.join(rule['false_accepts']) or 'none'}")
         lines.append(f"   false rejects: {', '.join(rule['false_rejects']) or 'none'}")
-    lines += ["", "WATCHLIST: accepted (A) / rejected (R) per rule, for the main false-accept risks"]
-    header = f"{'case':<20}{'top dist':>9}{'kw n':>6}  " + " ".join(f"{r['id']:>6}" for r in result["rules"])
+    lines += [
+        "",
+        "WATCHLIST: accepted (A) / rejected (R) per rule, for the main false-accept risks",
+    ]
+    header = f"{'case':<20}{'top dist':>9}{'kw n':>6}  " + " ".join(
+        f"{r['id']:>6}" for r in result["rules"]
+    )
     lines.append(header)
     by_id = {c["case_id"]: c for c in cases}
     for case_id in WATCHLIST:
@@ -199,8 +263,12 @@ def render(result: dict, cases: list[dict], labels: dict[str, dict], provenance:
         if c is None:
             lines.append(f"{case_id:<20}  (not in input)")
             continue
-        marks = " ".join(f"{('A' if r['decisions'][case_id] else 'R'):>6}" for r in result["rules"])
-        lines.append(f"{case_id:<20}{c['top_distance']:>9.3f}{c['keyword_count']:>6}  {marks}")
+        marks = " ".join(
+            f"{('A' if r['decisions'][case_id] else 'R'):>6}" for r in result["rules"]
+        )
+        lines.append(
+            f"{case_id:<20}{c['top_distance']:>9.3f}{c['keyword_count']:>6}  {marks}"
+        )
     lines += [
         "",
         "LIMITS",
@@ -214,13 +282,21 @@ def render(result: dict, cases: list[dict], labels: dict[str, dict], provenance:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Compare retrieval accept/reject rules on saved diagnostic data (read-only).")
+    parser = argparse.ArgumentParser(
+        description="Compare retrieval accept/reject rules on saved diagnostic data (read-only)."
+    )
     parser.add_argument(
-        "--input", action="append",
+        "--input",
+        action="append",
         help="diagnose_retrieval --json output or the transcribed fixture; repeat to combine files (default: the fixture)",
     )
     parser.add_argument("--dataset", default=DEFAULT_DATASET)
-    parser.add_argument("--gate", type=float, default=None, help="defaults to the gate recorded in the input, else 0.30")
+    parser.add_argument(
+        "--gate",
+        type=float,
+        default=None,
+        help="defaults to the gate recorded in the input, else 0.30",
+    )
     parser.add_argument("--json-out", help="write the results to this NEW file")
     args = parser.parse_args(argv)
 
@@ -232,13 +308,22 @@ def main(argv: list[str] | None = None) -> int:
     ids = [row["case_id"] for row in rows]
     duplicated = sorted({i for i in ids if ids.count(i) > 1})
     if duplicated:
-        print(f"case(s) appear in more than one input: {', '.join(duplicated)}", file=sys.stderr)
+        print(
+            f"case(s) appear in more than one input: {', '.join(duplicated)}",
+            file=sys.stderr,
+        )
         return 2
     if not provenance:
-        provenance = {"source": "diagnose_retrieval --json output: " + "; ".join(args.input or [])}
+        provenance = {
+            "source": "diagnose_retrieval --json output: " + "; ".join(args.input or [])
+        }
     gate = args.gate
     if gate is None:
-        gate = provenance.get("gate") or (rows[0]["analysis"].get("gate") if rows else None) or DEFAULT_GATE
+        gate = (
+            provenance.get("gate")
+            or (rows[0]["analysis"].get("gate") if rows else None)
+            or DEFAULT_GATE
+        )
     cases = [to_case(row) for row in rows]
     labels = load_labels(args.dataset)
     try:

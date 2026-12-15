@@ -160,7 +160,10 @@ class Settings(BaseSettings):
     @field_validator("voice_token_secret")
     @classmethod
     def _voice_token_secret_strength(cls, value: SecretStr | None) -> SecretStr | None:
-        if value is not None and len(value.get_secret_value()) < VOICE_TOKEN_MIN_SECRET_LENGTH:
+        if (
+            value is not None
+            and len(value.get_secret_value()) < VOICE_TOKEN_MIN_SECRET_LENGTH
+        ):
             raise ValueError(
                 f"must be at least {VOICE_TOKEN_MIN_SECRET_LENGTH} characters"
             )
@@ -235,7 +238,9 @@ class Settings(BaseSettings):
 
         # Production database TLS. Checked for DB_SSL and the DATABASE_URL ssl=
         # parameter together, so a weak value in either place is refused.
-        url_mode = _database_url_ssl_mode(self.database_url) if self.database_url else None
+        url_mode = (
+            _database_url_ssl_mode(self.database_url) if self.database_url else None
+        )
         if self.app_env == "production":
             modes = {mode for mode in (self.db_ssl, url_mode) if mode}
             if not modes:

@@ -6,8 +6,8 @@ import pytest
 import voice.lead_tool as lead_tool_module
 from api.leads import SAVE_LEAD_TOOL
 from voice.lead_tool import (
-    PendingLeadSaves,
     VOICE_LEAD_RULES,
+    PendingLeadSaves,
     build_save_lead_handler,
     build_save_lead_schema,
 )
@@ -105,10 +105,14 @@ async def test_handler_marks_the_save_in_flight_until_the_commit_actually_finish
     to save and the commit is still pending, PendingLeadSaves must show it as in-flight -
     and only report idle again once that commit genuinely completes, not before."""
 
-    async def fake_save_lead_from_tool(session, organization_id, conversation_id, history, arguments):
+    async def fake_save_lead_from_tool(
+        session, organization_id, conversation_id, history, arguments
+    ):
         return {"status": "saved"}
 
-    monkeypatch.setattr(lead_tool_module, "save_lead_from_tool", fake_save_lead_from_tool)
+    monkeypatch.setattr(
+        lead_tool_module, "save_lead_from_tool", fake_save_lead_from_tool
+    )
 
     commit_gate = asyncio.Event()
     session_factory = _FakeSessionFactory(commit_gate)

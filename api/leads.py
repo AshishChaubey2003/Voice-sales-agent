@@ -114,7 +114,10 @@ def parse_lead_arguments(arguments: str) -> tuple[LeadInput | None, str | None]:
     try:
         data = json.loads(arguments or "{}")
     except json.JSONDecodeError:
-        return None, "The details could not be read. Ask the visitor for their name and email again."
+        return (
+            None,
+            "The details could not be read. Ask the visitor for their name and email again.",
+        )
     try:
         return LeadInput.model_validate(data), None
     except ValidationError:
@@ -139,7 +142,9 @@ def check_lead_proposal(
     return lead_input, None
 
 
-def _apply_lead_fields(lead: Lead, lead_input: LeadInput, turns: list[dict[str, Any]]) -> None:
+def _apply_lead_fields(
+    lead: Lead, lead_input: LeadInput, turns: list[dict[str, Any]]
+) -> None:
     lead.name = lead_input.name
     lead.email = str(lead_input.email).lower()
     lead.company = lead_input.company
@@ -149,7 +154,9 @@ def _apply_lead_fields(lead: Lead, lead_input: LeadInput, turns: list[dict[str, 
     lead.consent_reply = turns[-1]["content"]
 
 
-@traced("tool_save_lead", "tool", process_inputs=tool_inputs, process_outputs=tool_outputs)
+@traced(
+    "tool_save_lead", "tool", process_inputs=tool_inputs, process_outputs=tool_outputs
+)
 async def save_lead_from_tool(
     session: AsyncSession,
     organization_id: uuid.UUID,

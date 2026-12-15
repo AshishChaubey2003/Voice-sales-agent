@@ -114,14 +114,16 @@ def rrf_fuse(
 
     for position, hit in enumerate(vector_hits, start=1):
         item = merged.setdefault(
-            hit.chunk_id, RetrievedChunk(hit.chunk_id, hit.title, hit.heading, hit.content)
+            hit.chunk_id,
+            RetrievedChunk(hit.chunk_id, hit.title, hit.heading, hit.content),
         )
         item.vector_distance = hit.vector_distance
         item.score += 1 / (k + position)
 
     for position, hit in enumerate(keyword_hits, start=1):
         item = merged.setdefault(
-            hit.chunk_id, RetrievedChunk(hit.chunk_id, hit.title, hit.heading, hit.content)
+            hit.chunk_id,
+            RetrievedChunk(hit.chunk_id, hit.title, hit.heading, hit.content),
         )
         item.keyword_rank = hit.keyword_rank
         item.score += 1 / (k + position)
@@ -145,7 +147,12 @@ def _usable_row(row, numeric: str) -> bool:
     )
 
 
-@traced("retrieval", "retriever", process_inputs=retrieval_inputs, process_outputs=retrieval_outputs)
+@traced(
+    "retrieval",
+    "retriever",
+    process_inputs=retrieval_inputs,
+    process_outputs=retrieval_outputs,
+)
 async def search_knowledge(
     session: AsyncSession,
     organization_id: uuid.UUID,
@@ -165,36 +172,50 @@ async def search_knowledge(
     vector_rows = [
         row
         for row in (
-            await session.execute(VECTOR_SEARCH, {**base, "query_vector": to_pgvector(vector)})
-        ).mappings().all()
+            await session.execute(
+                VECTOR_SEARCH, {**base, "query_vector": to_pgvector(vector)}
+            )
+        )
+        .mappings()
+        .all()
         if _usable_row(row, numeric="distance")
     ]
     keyword_rows = [
         row
-        for row in (
-            await session.execute(KEYWORD_SEARCH, {**base, "query": query})
-        ).mappings().all()
+        for row in (await session.execute(KEYWORD_SEARCH, {**base, "query": query}))
+        .mappings()
+        .all()
         if _usable_row(row, numeric="rank")
     ]
 
     vector_hits = [
         RetrievedChunk(
-            row["chunk_id"], row["title"], row["heading"], row["content"],
+            row["chunk_id"],
+            row["title"],
+            row["heading"],
+            row["content"],
             vector_distance=float(row["distance"]),
         )
         for row in vector_rows
     ]
     keyword_hits = [
         RetrievedChunk(
-            row["chunk_id"], row["title"], row["heading"], row["content"],
+            row["chunk_id"],
+            row["title"],
+            row["heading"],
+            row["content"],
             keyword_rank=float(row["rank"]),
         )
         for row in keyword_rows
     ]
 
-    vector_hits, keyword_hits = gate_by_distance(vector_hits, keyword_hits, max_distance)
+    vector_hits, keyword_hits = gate_by_distance(
+        vector_hits, keyword_hits, max_distance
+    )
     chunks = rrf_fuse(vector_hits, keyword_hits, top_k)
-    return SearchResult(chunks=chunks, elapsed_ms=int((time.perf_counter() - start) * 1000))
+    return SearchResult(
+        chunks=chunks, elapsed_ms=int((time.perf_counter() - start) * 1000)
+    )
 
 
 def format_knowledge_context(chunks: list[RetrievedChunk], error: bool = False) -> str:
@@ -239,8 +260,13 @@ def build_grounded_system_prompt(
     return f"{agent_prompt}\n\n{GROUNDING_RULES}\n\n{format_knowledge_context(chunks, error=error)}"
 
 
-def build_rewrite_input(history: list[dict[str, str]], max_messages: int = 6) -> list[dict[str, str]]:
-    lines = [f"{message['role']}: {message['content']}" for message in history[-max_messages:]]
+def build_rewrite_input(
+    history: list[dict[str, str]], max_messages: int = 6
+) -> list[dict[str, str]]:
+    lines = [
+        f"{message['role']}: {message['content']}"
+        for message in history[-max_messages:]
+    ]
     return [{"role": "user", "content": "Conversation:\n" + "\n".join(lines)}]
 
 

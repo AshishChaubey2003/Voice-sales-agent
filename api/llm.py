@@ -114,7 +114,9 @@ class GroqLLM:
             if usage is not None
             else None
         )
-        return LLMReply(text=text, latency_ms=latency_ms, tool_calls=tool_calls, usage=counts)
+        return LLMReply(
+            text=text, latency_ms=latency_ms, tool_calls=tool_calls, usage=counts
+        )
 
     async def close(self) -> None:
         await self._client.close()

@@ -10,6 +10,8 @@ def test_suite_runs_with_tracing_forced_off():
 
     try:
         settings = Settings()
-    except Exception:  # a bare machine without the database variables cannot build Settings
+    except (
+        Exception
+    ):  # a bare machine without the database variables cannot build Settings
         pytest.skip("Settings need the project's full environment")
     assert settings.langsmith_tracing is False

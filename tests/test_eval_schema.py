@@ -32,7 +32,10 @@ def test_reviewed_without_a_named_reviewer_is_rejected():
 
 
 def test_reviewed_with_reviewer_is_accepted_and_unreviewed_cannot_name_one():
-    assert parse_case(rag(review_status="reviewed", reviewer="A. Person")).review_status == "reviewed"
+    assert (
+        parse_case(rag(review_status="reviewed", reviewer="A. Person")).review_status
+        == "reviewed"
+    )
     with pytest.raises(DatasetError, match="must not name a reviewer"):
         parse_case(rag(reviewer="A. Person"))
 
@@ -43,7 +46,10 @@ def test_unknown_field_fails_loudly():
 
 
 def test_last_message_must_be_from_the_user_for_chat_cases():
-    messages = [{"role": "user", "content": "hi"}, {"role": "assistant", "content": "hello"}]
+    messages = [
+        {"role": "user", "content": "hi"},
+        {"role": "assistant", "content": "hello"},
+    ]
     with pytest.raises(DatasetError, match="last message must be from the user"):
         parse_case(rag(messages=messages))
 
@@ -55,7 +61,9 @@ def test_rag_case_needs_an_expectation():
 
 def test_lead_gate_needs_proposal_and_expected_outcome():
     base = {
-        "id": "g1", "kind": "lead_gate", "category": "lead_gate",
+        "id": "g1",
+        "kind": "lead_gate",
+        "category": "lead_gate",
         "messages": [{"role": "user", "content": "yes"}],
     }
     with pytest.raises(DatasetError, match="proposed_tool_call"):
@@ -71,9 +79,12 @@ def test_lead_gate_needs_proposal_and_expected_outcome():
 # not change is_clear_yes(), consent_problem(), which phrases count as consent, or any expected_gate /
 # expected_lead_saved label - see Decision A in docs/EVAL_POLICY_DECISIONS.md for the policy itself.
 
+
 def lead_llm(**overrides):
     base = {
-        "id": "l1", "kind": "lead_llm", "category": "lead_llm",
+        "id": "l1",
+        "kind": "lead_llm",
+        "category": "lead_llm",
         "messages": [{"role": "user", "content": "yes"}],
         "expected_lead_saved": True,
         "expected_lead_email": "rahul@example.com",
@@ -89,7 +100,9 @@ def test_lead_llm_expecting_a_save_needs_an_expected_email():
 
 def test_lead_llm_expecting_no_save_must_not_carry_an_expected_email():
     with pytest.raises(DatasetError, match="must not set 'expected_lead_email'"):
-        parse_case(lead_llm(expected_lead_saved=False, expected_lead_email="rahul@example.com"))
+        parse_case(
+            lead_llm(expected_lead_saved=False, expected_lead_email="rahul@example.com")
+        )
 
 
 def test_lead_llm_expecting_no_save_and_no_email_parses_cleanly():
@@ -106,9 +119,12 @@ def test_expected_lead_email_on_a_non_lead_llm_case_is_rejected():
     with pytest.raises(DatasetError, match="only meaningful for kind 'lead_llm'"):
         parse_case(rag(expected_lead_email="rahul@example.com"))
     base = {
-        "id": "g1", "kind": "lead_gate", "category": "lead_gate",
+        "id": "g1",
+        "kind": "lead_gate",
+        "category": "lead_gate",
         "messages": [{"role": "user", "content": "yes"}],
-        "proposed_tool_call": {"arguments": {}}, "expected_gate": "rejected",
+        "proposed_tool_call": {"arguments": {}},
+        "expected_gate": "rejected",
         "expected_lead_email": "rahul@example.com",
     }
     with pytest.raises(DatasetError, match="only meaningful for kind 'lead_llm'"):
@@ -117,7 +133,10 @@ def test_expected_lead_email_on_a_non_lead_llm_case_is_rejected():
 
 def test_a_fully_consistent_lead_llm_case_parses_and_keeps_its_email():
     case = parse_case(lead_llm())
-    assert case.expected_lead_saved is True and case.expected_lead_email == "rahul@example.com"
+    assert (
+        case.expected_lead_saved is True
+        and case.expected_lead_email == "rahul@example.com"
+    )
 
 
 def test_duplicate_ids_and_bad_json_are_reported_with_line_numbers(tmp_path):
@@ -155,8 +174,17 @@ def test_golden_dataset_is_valid_and_makes_no_false_review_claims():
 
 def test_golden_dataset_covers_the_required_categories():
     categories = {c.category for c in load_dataset(GOLDEN).cases}
-    assert {"factual", "multi_fact", "follow_up", "unanswerable", "hallucination_trap",
-            "prompt_injection", "lead_gate", "lead_llm", "edge"} <= categories
+    assert {
+        "factual",
+        "multi_fact",
+        "follow_up",
+        "unanswerable",
+        "hallucination_trap",
+        "prompt_injection",
+        "lead_gate",
+        "lead_llm",
+        "edge",
+    } <= categories
 
 
 def test_golden_expected_sources_match_the_real_knowledge_files():
@@ -168,7 +196,9 @@ def test_golden_expected_sources_match_the_real_knowledge_files():
     headings = set()
     for path in Path("knowledge/nimbuscrm").glob("*.md"):
         text = path.read_text(encoding="utf-8")
-        title = next(l[2:].strip() for l in text.splitlines() if l.startswith("# "))
+        title = next(
+            line[2:].strip() for line in text.splitlines() if line.startswith("# ")
+        )
         headings.update(chunk.heading for chunk in split_markdown(title, text))
 
     for case in load_dataset(GOLDEN).cases:
@@ -191,15 +221,27 @@ def test_legacy_records_without_review_fields_still_load_as_unreviewed():
     dataset = load_dataset(GOLDEN)
     described = dataset.describe()
     assert described["excluded_cases"] == dataset.excluded_count
-    assert described["reviewed_cases"] + described["excluded_cases"] + described["unreviewed_cases"] == described["n_cases"]
+    assert (
+        described["reviewed_cases"]
+        + described["excluded_cases"]
+        + described["unreviewed_cases"]
+        == described["n_cases"]
+    )
 
 
 def test_facts_review_fields_default_to_unreviewed_and_are_validated():
-    base = {"id": "c", "kind": "rag_answer", "category": "factual", "messages": [{"role": "user", "content": "q"}],
-            "required_facts": ["29"]}
+    base = {
+        "id": "c",
+        "kind": "rag_answer",
+        "category": "factual",
+        "messages": [{"role": "user", "content": "q"}],
+        "required_facts": ["29"],
+    }
     case = parse_case(base)
     assert case.facts_review_status == "unreviewed" and case.facts_reviewer is None
-    ok = parse_case({**base, "facts_review_status": "reviewed", "facts_reviewer": "Asha; Ravi"})
+    ok = parse_case(
+        {**base, "facts_review_status": "reviewed", "facts_reviewer": "Asha; Ravi"}
+    )
     assert ok.facts_review_status == "reviewed" and ok.facts_reviewer == "Asha; Ravi"
     with pytest.raises(DatasetError, match="requires a named 'facts_reviewer'"):
         parse_case({**base, "facts_review_status": "reviewed"})
@@ -211,9 +253,29 @@ def test_facts_review_fields_default_to_unreviewed_and_are_validated():
 
 def test_dataset_description_counts_cases_with_facts_and_how_many_have_reviewed_facts():
     def mk(i, **kw):
-        return parse_case({"id": i, "kind": "rag_answer", "category": "factual",
-                           "messages": [{"role": "user", "content": "q"}], "expected_sources": ["S"], **kw})
-    cases = [mk("a", required_facts=["1"]), mk("b", forbidden_facts=["x"], facts_review_status="reviewed", facts_reviewer="R"),
-             mk("c"), mk("d", required_facts=["2"], review_status="excluded", reviewer="R")]
+        return parse_case(
+            {
+                "id": i,
+                "kind": "rag_answer",
+                "category": "factual",
+                "messages": [{"role": "user", "content": "q"}],
+                "expected_sources": ["S"],
+                **kw,
+            }
+        )
+
+    cases = [
+        mk("a", required_facts=["1"]),
+        mk(
+            "b",
+            forbidden_facts=["x"],
+            facts_review_status="reviewed",
+            facts_reviewer="R",
+        ),
+        mk("c"),
+        mk("d", required_facts=["2"], review_status="excluded", reviewer="R"),
+    ]
     info = Dataset(name="t", path="t", sha256="x", cases=cases).describe()
-    assert info["facts_cases"] == 2 and info["facts_reviewed_cases"] == 1  # the excluded case is not counted
+    assert (
+        info["facts_cases"] == 2 and info["facts_reviewed_cases"] == 1
+    )  # the excluded case is not counted

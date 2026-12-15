@@ -22,10 +22,10 @@ from api.db import build_engine, build_session_factory
 from api.mcp_server import configure_session_factory, mcp
 from api.models import Agent, Conversation, Organization
 
-
 # ---------------------------------------------------------------------------
 # Fixtures
 # ---------------------------------------------------------------------------
+
 
 @pytest.fixture
 def anyio_backend():
@@ -51,8 +51,10 @@ async def _make_org(session_factory, label: str):
 async def _make_conversation(session_factory, org_id: uuid.UUID, agent_id=None):
     async with session_factory() as session:
         from sqlalchemy import select
+
         if agent_id is None:
             from api.models import Agent as _Agent
+
             agent_id = await session.scalar(
                 select(_Agent.id).where(_Agent.organization_id == org_id).limit(1)
             )
@@ -79,7 +81,9 @@ async def world():
         "conv_id": conv_id,
     }
     async with sf() as session:
-        await session.execute(delete(Organization).where(Organization.id.in_([org_a_id, org_b_id])))
+        await session.execute(
+            delete(Organization).where(Organization.id.in_([org_a_id, org_b_id]))
+        )
         await session.commit()
     await engine.dispose()
 
@@ -87,6 +91,7 @@ async def world():
 # ---------------------------------------------------------------------------
 # Helper: synchronously call a tool via in-memory client
 # ---------------------------------------------------------------------------
+
 
 async def _call(tool_name: str, args: dict) -> dict:
     async with Client(mcp) as client:
@@ -99,10 +104,13 @@ async def _call(tool_name: str, args: dict) -> dict:
 # search_knowledge_tool
 # ---------------------------------------------------------------------------
 
+
 @pytest.mark.anyio
 async def test_search_knowledge_bad_key(world):
     """Invalid API key returns an error, not an exception."""
-    data = await _call("search_knowledge_tool", {"query": "pricing", "api_key": "bad-key-xxx"})
+    data = await _call(
+        "search_knowledge_tool", {"query": "pricing", "api_key": "bad-key-xxx"}
+    )
     assert "error" in data
     assert "Invalid" in data["error"] or "invalid" in data["error"]
 
@@ -110,7 +118,9 @@ async def test_search_knowledge_bad_key(world):
 @pytest.mark.anyio
 async def test_search_knowledge_empty_query(world):
     """Empty query returns an error without hitting the DB."""
-    data = await _call("search_knowledge_tool", {"query": "   ", "api_key": world["key_a"]})
+    data = await _call(
+        "search_knowledge_tool", {"query": "   ", "api_key": world["key_a"]}
+    )
     assert "error" in data
     assert "empty" in data["error"].lower()
 
@@ -120,7 +130,11 @@ async def test_search_knowledge_valid_returns_chunks_key(world):
     """A valid call with no matching docs returns chunks key (possibly empty list)."""
     data = await _call(
         "search_knowledge_tool",
-        {"query": "NimbusCRM enterprise pricing", "api_key": world["key_a"], "top_k": 3},
+        {
+            "query": "NimbusCRM enterprise pricing",
+            "api_key": world["key_a"],
+            "top_k": 3,
+        },
     )
     # Embedding model may not be available in CI (network blocked)
     if "error" in data:
@@ -162,6 +176,7 @@ async def test_search_knowledge_tenant_isolation(world):
 # get_sales_availability_tool
 # ---------------------------------------------------------------------------
 
+
 @pytest.mark.anyio
 async def test_get_availability_bad_key(world):
     data = await _call("get_sales_availability_tool", {"api_key": "wrong"})
@@ -199,11 +214,15 @@ async def test_get_availability_tenant_isolation(world):
 # create_lead_tool
 # ---------------------------------------------------------------------------
 
+
 def _ok_history(email: str = "alice@example.com") -> list[dict]:
     """Minimal history that passes consent_problem checks."""
     return [
         {"role": "user", "content": "Hi"},
-        {"role": "assistant", "content": f"Can I save your details? Name: Alice, Email: {email}"},
+        {
+            "role": "assistant",
+            "content": f"Can I save your details? Name: Alice, Email: {email}",
+        },
         {"role": "user", "content": "yes"},
     ]
 
@@ -250,7 +269,10 @@ async def test_create_lead_consent_no(world):
     """Visitor says no → rejected."""
     history = [
         {"role": "user", "content": "Tell me more"},
-        {"role": "assistant", "content": "Sure! Name: Bob, Email: bob@example.com. Can I save?"},
+        {
+            "role": "assistant",
+            "content": "Sure! Name: Bob, Email: bob@example.com. Can I save?",
+        },
         {"role": "user", "content": "no thanks"},
     ]
     data = await _call(
@@ -381,6 +403,7 @@ async def test_create_lead_duplicate_idempotent(world):
 # Protocol-level: list_tools
 # ---------------------------------------------------------------------------
 
+
 @pytest.mark.anyio
 async def test_list_tools_returns_all_three():
     """The MCP server advertises exactly the three expected tools."""
@@ -398,4 +421,6 @@ async def test_tools_have_descriptions():
     async with Client(mcp) as client:
         tools = await client.list_tools()
     for t in tools.tools:
-        assert t.description and len(t.description) > 10, f"{t.name} has no useful description"
+        assert t.description and len(t.description) > 10, (
+            f"{t.name} has no useful description"
+        )

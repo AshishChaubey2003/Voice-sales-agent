@@ -133,8 +133,8 @@ async def test_guards_run_the_call_and_release_the_slot():
     assert result == "ran"
     assert runner.ran is True
     assert runner.cancelled is False
-    assert limiter.active == 0            # slot released in the finally
-    assert cleaned == ["cleaned"]         # cleanup ran exactly once
+    assert limiter.active == 0  # slot released in the finally
+    assert cleaned == ["cleaned"]  # cleanup ran exactly once
 
 
 @pytest.mark.anyio
@@ -153,10 +153,10 @@ async def test_guards_refuse_a_call_over_the_limit_without_running_it():
     )
 
     assert result == "refused"
-    assert runner.ran is False            # the refused call never runs the pipeline
-    assert runner.cancelled is True       # it is cancelled instead
-    assert limiter.active == 1            # the pre-existing call's slot is untouched
-    assert cleaned == ["cleaned"]         # cleanup still ran
+    assert runner.ran is False  # the refused call never runs the pipeline
+    assert runner.cancelled is True  # it is cancelled instead
+    assert limiter.active == 1  # the pre-existing call's slot is untouched
+    assert cleaned == ["cleaned"]  # cleanup still ran
 
 
 @pytest.mark.anyio
@@ -177,7 +177,7 @@ async def test_guards_release_the_slot_even_when_run_raises():
             cleanup=lambda: _noop_cleanup(cleaned),
         )
 
-    assert limiter.active == 0            # slot released despite the crash
+    assert limiter.active == 0  # slot released despite the crash
     assert cleaned == ["cleaned"]
 
 
@@ -211,7 +211,7 @@ async def test_try_admit_reports_and_counts_a_slot():
     assert try_admit(limiter) is True
     assert limiter.active == 1
     assert try_admit(limiter) is False  # over the limit
-    assert limiter.active == 1          # a refusal never takes a slot
+    assert limiter.active == 1  # a refusal never takes a slot
 
 
 @pytest.mark.anyio
@@ -229,9 +229,9 @@ async def test_guards_run_an_already_admitted_call_without_taking_a_second_slot(
         admitted=True,
     )
 
-    assert result == "ran"                # not "refused", although the limiter was full
+    assert result == "ran"  # not "refused", although the limiter was full
     assert runner.ran is True
-    assert limiter.active == 0            # the guards own the slot and release it
+    assert limiter.active == 0  # the guards own the slot and release it
     assert cleaned == ["cleaned"]
 
 

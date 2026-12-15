@@ -35,14 +35,23 @@ class CountingLLM:
         self.max_calls = max_calls
         self.calls = 0
         # Provider-reported token counts only. Calls without a report are counted, never estimated.
-        self.usage = {"calls_with_usage": 0, "calls_without_usage": 0,
-                      "prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0}
+        self.usage = {
+            "calls_with_usage": 0,
+            "calls_without_usage": 0,
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "total_tokens": 0,
+        }
 
     def _record_usage(self, reply) -> None:
         reported = getattr(reply, "usage", None)
-        counts = {k: v for k, v in (reported or {}).items()
-                  if k in ("prompt_tokens", "completion_tokens", "total_tokens")
-                  and isinstance(v, int) and not isinstance(v, bool)}
+        counts = {
+            k: v
+            for k, v in (reported or {}).items()
+            if k in ("prompt_tokens", "completion_tokens", "total_tokens")
+            and isinstance(v, int)
+            and not isinstance(v, bool)
+        }
         if not counts:
             self.usage["calls_without_usage"] += 1
             return
@@ -68,7 +77,9 @@ class CountingLLM:
 
 
 class RetrievalTarget:
-    def __init__(self, *, session_factory, organization_id: uuid.UUID, settings) -> None:
+    def __init__(
+        self, *, session_factory, organization_id: uuid.UUID, settings
+    ) -> None:
         self._session_factory = session_factory
         self._organization_id = organization_id
         self._settings = settings
@@ -93,7 +104,15 @@ class RetrievalTarget:
 
 
 class ApiTarget:
-    def __init__(self, *, app, session_factory, organization, agent_id: uuid.UUID, llm: CountingLLM):
+    def __init__(
+        self,
+        *,
+        app,
+        session_factory,
+        organization,
+        agent_id: uuid.UUID,
+        llm: CountingLLM,
+    ):
         self._app = app
         self._session_factory = session_factory
         self._organization = organization
@@ -116,7 +135,9 @@ class ApiTarget:
         # as its own organization in-process, so no API key is needed or stored.
         self._app.dependency_overrides[get_current_org] = lambda: self._organization
         self._app.dependency_overrides[get_llm] = lambda: self._llm
-        self._client = AsyncClient(transport=ASGITransport(app=self._app), base_url="http://eval")
+        self._client = AsyncClient(
+            transport=ASGITransport(app=self._app), base_url="http://eval"
+        )
         return self
 
     async def __aexit__(self, *exc) -> None:
@@ -148,7 +169,9 @@ class ApiTarget:
         self._conversation_ids.clear()
         return removed
 
-    async def _seed_history(self, conversation_id: uuid.UUID, prior: list[dict]) -> None:
+    async def _seed_history(
+        self, conversation_id: uuid.UUID, prior: list[dict]
+    ) -> None:
         from api.models import Message
 
         # Explicit, increasing timestamps: rows inserted in one transaction share
@@ -172,7 +195,9 @@ class ApiTarget:
 
         from api.models import KnowledgeChunk, Lead, Message
 
-        created = await self._client.post("/v1/conversations", json={"agent_id": str(self._agent_id)})
+        created = await self._client.post(
+            "/v1/conversations", json={"agent_id": str(self._agent_id)}
+        )
         if created.status_code != 201:
             raise EvalTargetError(f"create conversation: HTTP {created.status_code}")
         conversation_id = uuid.UUID(created.json()["conversation_id"])
@@ -183,7 +208,8 @@ class ApiTarget:
 
         started = time.perf_counter()
         response = await self._client.post(
-            f"/v1/conversations/{conversation_id}/messages", json={"content": case.query}
+            f"/v1/conversations/{conversation_id}/messages",
+            json={"content": case.query},
         )
         wall_ms = int((time.perf_counter() - started) * 1000)
         if response.status_code != 200:

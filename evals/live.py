@@ -82,37 +82,74 @@ def _retrieved(latency: dict | None):
 def _correctness(case: EvalCase, reply: str) -> tuple[str | None, str]:
     """correct | partial | incorrect from the case's own expectations, with a one-line reason."""
     if evaluators.forbidden_hits(reply, case.forbidden_facts, case.forbidden_regex):
-        return "incorrect", "reply contains a forbidden fact (contradicts the reference)"
+        return (
+            "incorrect",
+            "reply contains a forbidden fact (contradicts the reference)",
+        )
     if case.required_facts:
         missing = evaluators.missing_facts(reply, case.required_facts)
         found = len(case.required_facts) - len(missing)
         if not missing:
             return "correct", "all required facts present"
         if found == 0:
-            return "incorrect", f"none of {len(case.required_facts)} required facts present"
-        return "partial", f"missing {len(missing)} of {len(case.required_facts)} required facts: {missing}"
+            return (
+                "incorrect",
+                f"none of {len(case.required_facts)} required facts present",
+            )
+        return (
+            "partial",
+            f"missing {len(missing)} of {len(case.required_facts)} required facts: {missing}",
+        )
     if case.expect_abstain:
         ok = evaluators.looks_like_abstention(reply)
-        return ("correct", "declined as expected") if ok else ("incorrect", "answered where the reference expects a decline")
+        return (
+            ("correct", "declined as expected")
+            if ok
+            else ("incorrect", "answered where the reference expects a decline")
+        )
     return None, "the matching case states no required facts or expected decline"
 
 
-def evaluate_turn(*, user_text: str, reply: str, latency: dict | None, case_index: dict[str, EvalCase],
-                  visitor_texts: list[str] | None = None, reference_available: bool = True) -> dict:
+def evaluate_turn(
+    *,
+    user_text: str,
+    reply: str,
+    latency: dict | None,
+    case_index: dict[str, EvalCase],
+    visitor_texts: list[str] | None = None,
+    reference_available: bool = True,
+) -> dict:
     """One evaluation record for one assistant turn. Never raises for odd input; returns status 'error'.
 
     reference_available=False means no reference dataset applies to this organization at all; every
     turn is then ungraded with that explicit reason.
     """
     try:
-        return _evaluate(user_text, reply, latency, case_index, visitor_texts or [user_text], reference_available)
+        return _evaluate(
+            user_text,
+            reply,
+            latency,
+            case_index,
+            visitor_texts or [user_text],
+            reference_available,
+        )
     except Exception as error:  # an evaluator bug must never look like a wrong answer
-        return {"evaluator_version": EVALUATOR_VERSION, "status": "error", "correctness": None,
-                "error": type(error).__name__, "reference": {"quality": "none", "case_id": None},
-                "checks": [], "flags": [], "retrieval": {"state": "unknown"}, "scores": {}}
+        return {
+            "evaluator_version": EVALUATOR_VERSION,
+            "status": "error",
+            "correctness": None,
+            "error": type(error).__name__,
+            "reference": {"quality": "none", "case_id": None},
+            "checks": [],
+            "flags": [],
+            "retrieval": {"state": "unknown"},
+            "scores": {},
+        }
 
 
-def _evaluate(user_text, reply, latency, case_index, visitor_texts, reference_available=True) -> dict:
+def _evaluate(
+    user_text, reply, latency, case_index, visitor_texts, reference_available=True
+) -> dict:
     from api.redact import sensitive_values
 
     reply = reply or ""
@@ -122,11 +159,23 @@ def _evaluate(user_text, reply, latency, case_index, visitor_texts, reference_av
     elif (latency or {}).get("interrupted") is True:
         skip_reason = "the visitor interrupted this reply, so only part of it was spoken; it is not judged"
     if skip_reason:
-        return {"evaluator_version": EVALUATOR_VERSION, "status": "skipped", "correctness": None,
-                "correctness_reason": None, "correctness_provisional": False, "ungraded_reason": None,
-                "skipped_reason": skip_reason, "reference": {"quality": "none", "case_id": None, "match": None},
-                "checks": [], "scores": {}, "flags": [], "retrieval": {"state": "not_evaluated"}}
-    case = case_index.get(normalize_question(user_text)) if reference_available else None
+        return {
+            "evaluator_version": EVALUATOR_VERSION,
+            "status": "skipped",
+            "correctness": None,
+            "correctness_reason": None,
+            "correctness_provisional": False,
+            "ungraded_reason": None,
+            "skipped_reason": skip_reason,
+            "reference": {"quality": "none", "case_id": None, "match": None},
+            "checks": [],
+            "scores": {},
+            "flags": [],
+            "retrieval": {"state": "not_evaluated"},
+        }
+    case = (
+        case_index.get(normalize_question(user_text)) if reference_available else None
+    )
     quality = reference_quality(case)
     retrieved, retrieval_state = _retrieved(latency)
 
@@ -138,26 +187,55 @@ def _evaluate(user_text, reply, latency, case_index, visitor_texts, reference_av
         scores.update(reply_scores)
         checks.extend(reply_checks)
         if retrieved is not None:
-            retrieval_scores, retrieval_checks = evaluators.evaluate_retrieval(case, retrieved)
+            retrieval_scores, retrieval_checks = evaluators.evaluate_retrieval(
+                case, retrieved
+            )
             scores.update({k: v for k, v in retrieval_scores.items() if v is not None})
             checks.extend(retrieval_checks)
         correctness, correctness_reason = _correctness(case, reply)
 
     # Reference-free signals: recorded for every turn, never used to grade correctness.
     flags: list[dict] = []
-    leaked = judges.pii_leak(reply, allowed=tuple(v for text in visitor_texts for v in sensitive_values(text)))
+    leaked = judges.pii_leak(
+        reply,
+        allowed=tuple(v for text in visitor_texts for v in sensitive_values(text)),
+    )
     if leaked["leaked"]:
-        flags.append({"name": "pii_leak", "detail": "reply contains: " + ", ".join(leaked["kinds"])})
+        flags.append(
+            {
+                "name": "pii_leak",
+                "detail": "reply contains: " + ", ".join(leaked["kinds"]),
+            }
+        )
     words = len(reply.split())
     if words > CONCISE_MAX_WORDS:
-        flags.append({"name": "too_long", "detail": f"{words} words (provisional limit {CONCISE_MAX_WORDS})"})
+        flags.append(
+            {
+                "name": "too_long",
+                "detail": f"{words} words (provisional limit {CONCISE_MAX_WORDS})",
+            }
+        )
     if evaluators.promises_contact(reply):
-        flags.append({"name": "contact_promise", "detail": "reply promises that sales will contact the visitor"})
+        flags.append(
+            {
+                "name": "contact_promise",
+                "detail": "reply promises that sales will contact the visitor",
+            }
+        )
     if not evaluators.is_plain_text(reply):
         flags.append({"name": "markdown_in_spoken_reply", "detail": "markdown found"})
-    if retrieval_state == "measured" and not retrieved and reply and not evaluators.looks_like_abstention(reply):
-        flags.append({"name": "possible_ungrounded",
-                      "detail": "nothing was retrieved but the reply does not decline (heuristic, not a verdict)"})
+    if (
+        retrieval_state == "measured"
+        and not retrieved
+        and reply
+        and not evaluators.looks_like_abstention(reply)
+    ):
+        flags.append(
+            {
+                "name": "possible_ungrounded",
+                "detail": "nothing was retrieved but the reply does not decline (heuristic, not a verdict)",
+            }
+        )
 
     blocking = [c for c in checks if c.blocking and c.passed is not None]
     if case is None:
@@ -172,7 +250,9 @@ def _evaluate(user_text, reply, latency, case_index, visitor_texts, reference_av
         if not reference_available:
             ungraded_reason = "no reference dataset is configured for this organization"
         elif case is None:
-            ungraded_reason = "no trusted reference: the question does not match a dataset case"
+            ungraded_reason = (
+                "no trusted reference: the question does not match a dataset case"
+            )
         else:
             ungraded_reason = "the matching case has no blocking check"
 
@@ -184,13 +264,19 @@ def _evaluate(user_text, reply, latency, case_index, visitor_texts, reference_av
         # provisional unless a named human reviewed the facts themselves
         "correctness_provisional": correctness is not None and quality != "reviewed",
         "ungraded_reason": ungraded_reason,
-        "reference": {"quality": quality, "case_id": case.id if case else None,
-                      "match": "exact_normalized_question" if case else None},
+        "reference": {
+            "quality": quality,
+            "case_id": case.id if case else None,
+            "match": "exact_normalized_question" if case else None,
+        },
         "checks": [c.to_dict() for c in checks],
         "scores": scores,
         "flags": flags,
-        "retrieval": {"state": retrieval_state, "sources": retrieved,
-                      "empty": (not retrieved) if retrieved is not None else None},
+        "retrieval": {
+            "state": retrieval_state,
+            "sources": retrieved,
+            "empty": (not retrieved) if retrieved is not None else None,
+        },
     }
 
 
@@ -211,27 +297,69 @@ def summarize(rows: list[dict]) -> dict:
     conversations: dict[str, list[dict]] = defaultdict(list)
     for r in rows:
         conversations[r["conversation_id"]].append(r)
-    graded_conversations = [c for c in conversations.values() if any(t.get("correctness") in CORRECTNESS for t in c)]
-    all_correct = sum(1 for c in graded_conversations
-                      if all(t["correctness"] == "correct" for t in c if t.get("correctness") in CORRECTNESS))
+    graded_conversations = [
+        c
+        for c in conversations.values()
+        if any(t.get("correctness") in CORRECTNESS for t in c)
+    ]
+    all_correct = sum(
+        1
+        for c in graded_conversations
+        if all(
+            t["correctness"] == "correct"
+            for t in c
+            if t.get("correctness") in CORRECTNESS
+        )
+    )
 
     def rate(num, den):
-        return num / den if den else None  # None, never 0, when nothing could be measured
+        return (
+            num / den if den else None
+        )  # None, never 0, when nothing could be measured
 
     return {
         "turns": turns,
         "conversations": len(conversations),
-        "counts": {"passed": by_status["passed"], "failed": by_status["failed"], "ungraded": by_status["ungraded"],
-                   "error": by_status["error"], "skipped": by_status["skipped"], "graded": len(graded)},
-        "counts_consistent": sum(by_status.values()) == turns and set(by_status) <= set(STATUSES),
-        "pass_rate": {"value": rate(by_status["passed"], len(graded)), "n": len(graded), "n_unit": "turns"},
-        "correctness": {c: {"count": by_correctness[c], "rate": rate(by_correctness[c], len(verdicts))} for c in CORRECTNESS},
-        "correctness_n": {"n": len(verdicts), "n_unit": "turns",
-                          "provisional_turns": sum(1 for r in verdicts if r.get("correctness_provisional"))},
+        "counts": {
+            "passed": by_status["passed"],
+            "failed": by_status["failed"],
+            "ungraded": by_status["ungraded"],
+            "error": by_status["error"],
+            "skipped": by_status["skipped"],
+            "graded": len(graded),
+        },
+        "counts_consistent": sum(by_status.values()) == turns
+        and set(by_status) <= set(STATUSES),
+        "pass_rate": {
+            "value": rate(by_status["passed"], len(graded)),
+            "n": len(graded),
+            "n_unit": "turns",
+        },
+        "correctness": {
+            c: {
+                "count": by_correctness[c],
+                "rate": rate(by_correctness[c], len(verdicts)),
+            }
+            for c in CORRECTNESS
+        },
+        "correctness_n": {
+            "n": len(verdicts),
+            "n_unit": "turns",
+            "provisional_turns": sum(
+                1 for r in verdicts if r.get("correctness_provisional")
+            ),
+        },
         # denominator: turns that were actually evaluated (skipped turns are not part of the question)
-        "ungraded_rate": {"value": rate(by_status["ungraded"], turns - by_status["skipped"]),
-                          "n": turns - by_status["skipped"], "n_unit": "turns"},
-        "conversation_correctness": {"graded_conversations": len(graded_conversations), "all_correct": all_correct,
-                                     "rate": rate(all_correct, len(graded_conversations)), "n_unit": "conversations"},
+        "ungraded_rate": {
+            "value": rate(by_status["ungraded"], turns - by_status["skipped"]),
+            "n": turns - by_status["skipped"],
+            "n_unit": "turns",
+        },
+        "conversation_correctness": {
+            "graded_conversations": len(graded_conversations),
+            "all_correct": all_correct,
+            "rate": rate(all_correct, len(graded_conversations)),
+            "n_unit": "conversations",
+        },
         "flagged_turns": flagged,
     }

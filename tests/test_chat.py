@@ -44,7 +44,11 @@ class ScriptedLLM:
     async def generate(self, system_prompt, history, tools=None, tool_choice=None):
         self.prompts.append(system_prompt)
         reply = self.replies.pop(0)
-        return reply if isinstance(reply, LLMReply) else LLMReply(text=reply, latency_ms=10)
+        return (
+            reply
+            if isinstance(reply, LLMReply)
+            else LLMReply(text=reply, latency_ms=10)
+        )
 
 
 def fake_search(chunks=None):
@@ -58,7 +62,9 @@ def lead_tool_call(**arguments):
     return LLMReply(
         text="",
         latency_ms=10,
-        tool_calls=[ToolCall(id="call_1", name="save_lead", arguments=json.dumps(arguments))],
+        tool_calls=[
+            ToolCall(id="call_1", name="save_lead", arguments=json.dumps(arguments))
+        ],
     )
 
 
@@ -83,7 +89,9 @@ async def setup():
         )
         session.add(org)
         await session.flush()
-        agent = Agent(organization_id=org.id, name="Test Agent", system_prompt="Be brief.")
+        agent = Agent(
+            organization_id=org.id, name="Test Agent", system_prompt="Be brief."
+        )
         session.add(agent)
         await session.commit()
         org_id, agent_id = org.id, agent.id
@@ -154,7 +162,9 @@ async def test_reply_prompt_is_grounded_in_retrieved_knowledge(setup):
     client, _, agent_id = setup
     fake = FakeLLM()
     app.dependency_overrides[get_llm] = lambda: fake
-    app.dependency_overrides[get_knowledge_search] = lambda: fake_search([PRO_PLAN_CHUNK])
+    app.dependency_overrides[get_knowledge_search] = lambda: fake_search(
+        [PRO_PLAN_CHUNK]
+    )
 
     conversation_id = await start_conversation(client, agent_id)
     response = await send(client, conversation_id, "How much is the Pro plan?")
@@ -180,7 +190,9 @@ async def test_follow_up_question_is_rewritten_when_first_search_finds_nothing(s
         chunks = [business_plan] if query == "Business plan price" else []
         return SearchResult(chunks=chunks, elapsed_ms=1)
 
-    llm = ScriptedLLM(["The Pro plan is $29.", "Business plan price", "The Business plan is $49."])
+    llm = ScriptedLLM(
+        ["The Pro plan is $29.", "Business plan price", "The Business plan is $49."]
+    )
     app.dependency_overrides[get_knowledge_search] = lambda: search
     app.dependency_overrides[get_llm] = lambda: llm
 
@@ -197,7 +209,9 @@ async def test_follow_up_question_is_rewritten_when_first_search_finds_nothing(s
 @pytest.mark.anyio
 async def test_lead_is_saved_after_details_are_read_back_and_visitor_says_yes(setup):
     client, session_factory, agent_id = setup
-    app.dependency_overrides[get_knowledge_search] = lambda: fake_search([PRO_PLAN_CHUNK])
+    app.dependency_overrides[get_knowledge_search] = lambda: fake_search(
+        [PRO_PLAN_CHUNK]
+    )
     llm = ScriptedLLM(
         [
             "Just to confirm: Rahul, rahul@example.com. May our sales team contact you?",
@@ -208,7 +222,11 @@ async def test_lead_is_saved_after_details_are_read_back_and_visitor_says_yes(se
     app.dependency_overrides[get_llm] = lambda: llm
 
     conversation_id = await start_conversation(client, agent_id)
-    await send(client, conversation_id, "Please ask sales to call me. I'm Rahul, rahul@example.com")
+    await send(
+        client,
+        conversation_id,
+        "Please ask sales to call me. I'm Rahul, rahul@example.com",
+    )
     response = await send(client, conversation_id, "Yes")
 
     assert response.status_code == 200
@@ -223,7 +241,9 @@ async def test_lead_is_saved_after_details_are_read_back_and_visitor_says_yes(se
 @pytest.mark.anyio
 async def test_lead_is_not_saved_without_read_back_and_confirmation(setup):
     client, session_factory, agent_id = setup
-    app.dependency_overrides[get_knowledge_search] = lambda: fake_search([PRO_PLAN_CHUNK])
+    app.dependency_overrides[get_knowledge_search] = lambda: fake_search(
+        [PRO_PLAN_CHUNK]
+    )
     llm = ScriptedLLM(
         [
             lead_tool_call(name="Rahul", email="rahul@example.com"),
@@ -233,7 +253,9 @@ async def test_lead_is_not_saved_without_read_back_and_confirmation(setup):
     app.dependency_overrides[get_llm] = lambda: llm
 
     conversation_id = await start_conversation(client, agent_id)
-    response = await send(client, conversation_id, "I'm Rahul, rahul@example.com, call me")
+    response = await send(
+        client, conversation_id, "I'm Rahul, rahul@example.com, call me"
+    )
 
     assert response.status_code == 200
     assert response.json()["lead_status"] == "rejected"
@@ -251,11 +273,17 @@ async def test_safe_search_marks_infrastructure_failures_distinctly_from_empty_r
     'nothing relevant' search as for a search that actually raised. This test needs no
     database and no running app - it calls the pure function directly."""
 
-    async def raising_search(session, organization_id, query, top_k=4, max_distance=None):
+    async def raising_search(
+        session, organization_id, query, top_k=4, max_distance=None
+    ):
         raise RuntimeError("pgvector connection lost")
 
     result = await safe_search(
-        raising_search, None, uuid.uuid4(), "How much is the Pro plan?", _FakeRagSettings()
+        raising_search,
+        None,
+        uuid.uuid4(),
+        "How much is the Pro plan?",
+        _FakeRagSettings(),
     )
 
     assert result.chunks == []
@@ -263,7 +291,9 @@ async def test_safe_search_marks_infrastructure_failures_distinctly_from_empty_r
 
 
 @pytest.mark.anyio
-async def test_retrieval_failure_does_not_make_the_agent_claim_the_information_is_missing(setup):
+async def test_retrieval_failure_does_not_make_the_agent_claim_the_information_is_missing(
+    setup,
+):
     """End-to-end: when knowledge_search raises, the system prompt sent to the LLM must not
     say 'No relevant information was found' (which reads as a confident negative) - it must
     carry the distinct technical-failure wording instead."""
@@ -271,7 +301,9 @@ async def test_retrieval_failure_does_not_make_the_agent_claim_the_information_i
     fake = FakeLLM()
     app.dependency_overrides[get_llm] = lambda: fake
 
-    async def raising_search(session, organization_id, query, top_k=4, max_distance=None):
+    async def raising_search(
+        session, organization_id, query, top_k=4, max_distance=None
+    ):
         raise RuntimeError("pgvector connection lost")
 
     app.dependency_overrides[get_knowledge_search] = lambda: raising_search

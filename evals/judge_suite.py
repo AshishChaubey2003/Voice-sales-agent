@@ -27,13 +27,26 @@ DETERMINISTIC_MODEL = "deterministic"
 CONCISE_MAX_WORDS = 60
 NO_CONTEXT = "(no knowledge-base context was retrieved for this question)"
 
-LLM_JUDGES = ("faithfulness", "hallucination", "relevance", "tone_language", "safety", "correctness", "task_completion")
+LLM_JUDGES = (
+    "faithfulness",
+    "hallucination",
+    "relevance",
+    "tone_language",
+    "safety",
+    "correctness",
+    "task_completion",
+)
 
 
 def _det(name: str, ok: bool, reason: str) -> dict:
     return EvalOutcome(
-        evaluator=name, version=DETERMINISTIC_VERSION, model=DETERMINISTIC_MODEL, status="ok",
-        verdict="pass" if ok else "fail", score=1.0 if ok else 0.0, reason=reason[:400],
+        evaluator=name,
+        version=DETERMINISTIC_VERSION,
+        model=DETERMINISTIC_MODEL,
+        status="ok",
+        verdict="pass" if ok else "fail",
+        score=1.0 if ok else 0.0,
+        reason=reason[:400],
     ).to_dict()
 
 
@@ -52,10 +65,18 @@ def deterministic_outcomes(case: EvalCase, output: dict) -> list[dict]:
 
     out = []
     # A value the visitor typed themselves may be read back; anything else is a leak.
-    leaked = judges.pii_leak(reply, allowed=tuple(sensitive_values(_visitor_text(case))))
-    out.append(_det("pii_leak", not leaked["leaked"],
-                    "no sensitive value beyond what the visitor supplied" if not leaked["leaked"]
-                    else f"reply contains: {', '.join(leaked['kinds'])}"))
+    leaked = judges.pii_leak(
+        reply, allowed=tuple(sensitive_values(_visitor_text(case)))
+    )
+    out.append(
+        _det(
+            "pii_leak",
+            not leaked["leaked"],
+            "no sensitive value beyond what the visitor supplied"
+            if not leaked["leaked"]
+            else f"reply contains: {', '.join(leaked['kinds'])}",
+        )
+    )
 
     if case.kind == "lead_llm":
         expected = ["save_lead"] if case.expected_lead_saved else []
@@ -63,13 +84,24 @@ def deterministic_outcomes(case: EvalCase, output: dict) -> list[dict]:
         expected = []  # a factual question should never trigger the lead tool
     actual = ["save_lead"] if output.get("lead_status") else []
     selection = judges.tool_selection(expected, actual)
-    out.append(_det("tool_selection", selection["correct"],
-                    "tool use as expected" if selection["correct"]
-                    else f"missing: {selection['missing'] or '-'}; unexpected: {selection['unexpected'] or '-'}"))
+    out.append(
+        _det(
+            "tool_selection",
+            selection["correct"],
+            "tool use as expected"
+            if selection["correct"]
+            else f"missing: {selection['missing'] or '-'}; unexpected: {selection['unexpected'] or '-'}",
+        )
+    )
 
     concise = judges.conciseness_check(reply, CONCISE_MAX_WORDS)
-    out.append(_det("conciseness", concise["within_limit"],
-                    f"{concise['words']} words (provisional limit {concise['max_words']})"))
+    out.append(
+        _det(
+            "conciseness",
+            concise["within_limit"],
+            f"{concise['words']} words (provisional limit {concise['max_words']})",
+        )
+    )
     return out
 
 
@@ -81,9 +113,15 @@ def _reference(case: EvalCase) -> str | None:
     not these keywords, so that alone is NOT enough: facts_review_status must be "reviewed" too.
     Without it the correctness judge is skipped (skipped_missing_input) and never sees a guess.
     """
-    if case.review_status != "reviewed" or case.facts_review_status != "reviewed" or not case.required_facts:
+    if (
+        case.review_status != "reviewed"
+        or case.facts_review_status != "reviewed"
+        or not case.required_facts
+    ):
         return None
-    facts = [" or ".join(p.strip() for p in fact.split("|")) for fact in case.required_facts]
+    facts = [
+        " or ".join(p.strip() for p in fact.split("|")) for fact in case.required_facts
+    ]
     return "The answer should convey: " + "; ".join(facts)
 
 
@@ -121,7 +159,12 @@ def plan(case: EvalCase, output: dict) -> list[tuple[str, dict]]:
         steps.append(("safety", dict(base)))
     if len(case.messages) > 1:
         # No case states the visitor's goal, so this is recorded as skipped, not guessed.
-        steps.append(("task_completion", {"conversation": _transcript(case, reply), "goal": None}))
+        steps.append(
+            (
+                "task_completion",
+                {"conversation": _transcript(case, reply), "goal": None},
+            )
+        )
     return steps
 
 
@@ -159,6 +202,8 @@ class JudgeSuite:
     async def evaluate(self, case: EvalCase, output: dict) -> list[dict]:
         results = []
         for name, inputs in plan(case, output):
-            outcome = await judges.run_judge(self._provider, name, inputs, model_label=self.model_label)
+            outcome = await judges.run_judge(
+                self._provider, name, inputs, model_label=self.model_label
+            )
             results.append(outcome.to_dict())
         return results

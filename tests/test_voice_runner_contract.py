@@ -76,7 +76,9 @@ def runner():
         get_settings.cache_clear()
 
         captured: dict = {}
-        mp.setattr(uvicorn, "run", lambda app, **kwargs: captured.setdefault("app", app))
+        mp.setattr(
+            uvicorn, "run", lambda app, **kwargs: captured.setdefault("app", app)
+        )
 
         async def stub_bot(runner_args):
             recorded_starts.append(runner_args)
@@ -120,11 +122,17 @@ def run(coro):
 
 def test_start_and_offer_without_a_token_are_refused(runner, starts):
     async def scenario():
-        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=runner["app"]), base_url="http://test") as client:
-            assert (await client.post("/start", json={"transport": "webrtc"})).status_code == 401
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=runner["app"]), base_url="http://test"
+        ) as client:
+            assert (
+                await client.post("/start", json={"transport": "webrtc"})
+            ).status_code == 401
             pc, body = await _offer()
             try:
-                response = await client.post("/sessions/not-a-session/api/offer", json=body)
+                response = await client.post(
+                    "/sessions/not-a-session/api/offer", json=body
+                )
                 assert response.status_code == 401
                 assert "sdp" not in response.text
             finally:
@@ -138,22 +146,35 @@ def test_start_and_offer_without_a_token_are_refused(runner, starts):
     "credential",
     [
         pytest.param(lambda: "not-a-token", id="malformed"),
-        pytest.param(lambda: issue_voice_token(OTHER_SECRET.encode(), "org", 300), id="wrong-secret"),
-        pytest.param(lambda: issue_voice_token(SECRET.encode(), "org", 300, now=0), id="expired"),
+        pytest.param(
+            lambda: issue_voice_token(OTHER_SECRET.encode(), "org", 300),
+            id="wrong-secret",
+        ),
+        pytest.param(
+            lambda: issue_voice_token(SECRET.encode(), "org", 300, now=0), id="expired"
+        ),
         pytest.param(lambda: "", id="empty"),
     ],
 )
-def test_bad_credentials_get_no_sdp_answer_on_a_live_session(runner, starts, credential):
+def test_bad_credentials_get_no_sdp_answer_on_a_live_session(
+    runner, starts, credential
+):
     async def scenario():
-        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=runner["app"]), base_url="http://test") as client:
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=runner["app"]), base_url="http://test"
+        ) as client:
             # A valid start creates a live session, so the offer is refused for auth alone.
-            start = await client.post("/start", json={"transport": "webrtc"}, headers=bearer(valid()))
+            start = await client.post(
+                "/start", json={"transport": "webrtc"}, headers=bearer(valid())
+            )
             assert start.status_code == 200
             session_id = start.json()["sessionId"]
             pc, body = await _offer()
             try:
                 response = await client.post(
-                    f"/sessions/{session_id}/api/offer", json=body, headers=bearer(credential())
+                    f"/sessions/{session_id}/api/offer",
+                    json=body,
+                    headers=bearer(credential()),
                 )
                 assert response.status_code == 401
                 assert "answer" not in response.text
@@ -166,21 +187,31 @@ def test_bad_credentials_get_no_sdp_answer_on_a_live_session(runner, starts, cre
 
 def test_a_valid_token_gets_a_real_sdp_answer_and_starts_the_bot_once(runner, starts):
     async def scenario():
-        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=runner["app"]), base_url="http://test") as client:
-            start = await client.post("/start", json={"transport": "webrtc", "enableDefaultIceServers": True}, headers=bearer(valid()))
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=runner["app"]), base_url="http://test"
+        ) as client:
+            start = await client.post(
+                "/start",
+                json={"transport": "webrtc", "enableDefaultIceServers": True},
+                headers=bearer(valid()),
+            )
             assert start.status_code == 200
             session_id = start.json()["sessionId"]
 
             pc, body = await _offer()
             try:
                 response = await client.post(
-                    f"/sessions/{session_id}/api/offer", json=body, headers=bearer(valid())
+                    f"/sessions/{session_id}/api/offer",
+                    json=body,
+                    headers=bearer(valid()),
                 )
                 assert response.status_code == 200
                 answer = response.json()
                 assert answer["type"] == "answer"
                 # aiortc accepts the answer as a valid remote description, so the negotiation is real.
-                await pc.setRemoteDescription(RTCSessionDescription(sdp=answer["sdp"], type=answer["type"]))
+                await pc.setRemoteDescription(
+                    RTCSessionDescription(sdp=answer["sdp"], type=answer["type"])
+                )
             finally:
                 await pc.close()
 
@@ -213,22 +244,34 @@ def test_every_registered_entry_point_refuses_a_caller_without_a_token(runner, s
     entries = _registered_entry_points(runner["app"])
     # Guard the guard: the critical routes must actually be in the enumeration.
     seen = {(method, path) for _, method, path in entries}
-    for expected in [("POST", "/start"), ("POST", "/api/offer"), ("PATCH", "/api/offer"),
-                     ("POST", "/sessions/x/x"), ("WS", "/ws"), ("GET", "/status")]:
-        assert expected in seen, f"{expected} is no longer a registered route; update this test"
+    for expected in [
+        ("POST", "/start"),
+        ("POST", "/api/offer"),
+        ("PATCH", "/api/offer"),
+        ("POST", "/sessions/x/x"),
+        ("WS", "/ws"),
+        ("GET", "/status"),
+    ]:
+        assert expected in seen, (
+            f"{expected} is no longer a registered route; update this test"
+        )
 
     public_get = {("GET", "/")}
     unexpectedly_open: list[str] = []
 
     async def check_http():
-        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=runner["app"]), base_url="http://test") as client:
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=runner["app"]), base_url="http://test"
+        ) as client:
             for kind, method, path in entries:
                 if kind == "ws" or (method, path) in public_get:
                     continue
                 body = {"json": {}} if method in ("POST", "PUT", "PATCH") else {}
                 response = await client.request(method, path, **body)
                 if response.status_code != 401:
-                    unexpectedly_open.append(f"{method} {path} -> {response.status_code}")
+                    unexpectedly_open.append(
+                        f"{method} {path} -> {response.status_code}"
+                    )
 
     run(check_http())
 
@@ -252,12 +295,16 @@ def test_the_gate_is_not_a_blanket_deny_for_a_valid_token(runner, starts):
 
     async def check():
         refused: list[str] = []
-        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=runner["app"]), base_url="http://test") as client:
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=runner["app"]), base_url="http://test"
+        ) as client:
             for kind, method, path in entries:
                 if kind != "http":
                     continue
                 body = {"json": {}} if method in ("POST", "PUT", "PATCH") else {}
-                response = await client.request(method, path, headers=bearer(valid()), **body)
+                response = await client.request(
+                    method, path, headers=bearer(valid()), **body
+                )
                 if response.status_code == 401:
                     refused.append(f"{method} {path}")
         return refused
@@ -267,16 +314,22 @@ def test_the_gate_is_not_a_blanket_deny_for_a_valid_token(runner, starts):
 
 def test_status_and_the_session_proxy_are_private(runner):
     async def scenario():
-        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=runner["app"]), base_url="http://test") as client:
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=runner["app"]), base_url="http://test"
+        ) as client:
             assert (await client.get("/status")).status_code == 401
-            assert (await client.get("/status", headers=bearer(valid()))).status_code == 200
+            assert (
+                await client.get("/status", headers=bearer(valid()))
+            ).status_code == 200
 
     run(scenario())
 
 
 def test_the_browser_client_is_served_publicly_and_contains_no_secret(runner):
     async def scenario():
-        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=runner["app"]), base_url="http://test") as client:
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=runner["app"]), base_url="http://test"
+        ) as client:
             module = await client.get("/voice-client/voice-client.js")
             demo = await client.get("/voice-client/demo.html")
             return module, demo

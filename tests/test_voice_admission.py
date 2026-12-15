@@ -78,7 +78,9 @@ def saturated_limiter():
 async def count_conversations(session_factory, agent_id):
     async with session_factory() as session:
         return await session.scalar(
-            select(func.count()).select_from(Conversation).where(Conversation.agent_id == agent_id)
+            select(func.count())
+            .select_from(Conversation)
+            .where(Conversation.agent_id == agent_id)
         )
 
 
@@ -87,10 +89,14 @@ async def voice_agent():
     engine = build_engine()
     session_factory = build_session_factory(engine)
     async with session_factory() as session:
-        org = Organization(name="Voice Test Co", slug=f"voice-test-{uuid.uuid4().hex[:8]}")
+        org = Organization(
+            name="Voice Test Co", slug=f"voice-test-{uuid.uuid4().hex[:8]}"
+        )
         session.add(org)
         await session.flush()
-        agent = Agent(organization_id=org.id, name="Voice Test Agent", system_prompt="Be brief.")
+        agent = Agent(
+            organization_id=org.id, name="Voice Test Agent", system_prompt="Be brief."
+        )
         session.add(agent)
         await session.commit()
         org_id, agent_id = org.id, agent.id
@@ -131,7 +137,9 @@ async def test_refused_call_creates_no_conversation_row(monkeypatch, voice_agent
     monkeypatch.setattr(bot_module, "get_embedding_model", lambda: None)
     transport = FakeTransport()
 
-    await bot_module.run_session(transport, RUNNER_ARGS, make_settings(agent_id), session_factory)
+    await bot_module.run_session(
+        transport, RUNNER_ARGS, make_settings(agent_id), session_factory
+    )
 
     assert await count_conversations(session_factory, agent_id) == 0
     assert transport.touched == []  # no pipeline was built for the refused call
@@ -190,7 +198,9 @@ async def test_failure_after_the_row_is_created_ends_it_and_frees_the_slot(
     assert limiter.active == 0
     async with session_factory() as session:
         rows = (
-            await session.scalars(select(Conversation).where(Conversation.agent_id == agent_id))
+            await session.scalars(
+                select(Conversation).where(Conversation.agent_id == agent_id)
+            )
         ).all()
     assert len(rows) == 1  # the call was admitted, so a row was created ...
     assert rows[0].status == "ended"  # ... and is not left "active" forever
@@ -222,12 +232,16 @@ async def test_admitted_call_creates_one_row_and_hands_its_slot_to_the_guards(
         FakeTransport(), RUNNER_ARGS, make_settings(agent_id), session_factory
     )
 
-    assert seen["kwargs"] == {"admitted": True}   # the guards must not acquire a second slot
-    assert seen["active_during_call"] == 1        # the call held exactly one slot
+    assert seen["kwargs"] == {
+        "admitted": True
+    }  # the guards must not acquire a second slot
+    assert seen["active_during_call"] == 1  # the call held exactly one slot
     assert limiter.active == 0
     async with session_factory() as session:
         rows = (
-            await session.scalars(select(Conversation).where(Conversation.agent_id == agent_id))
+            await session.scalars(
+                select(Conversation).where(Conversation.agent_id == agent_id)
+            )
         ).all()
     assert len(rows) == 1
     assert rows[0].channel == "voice"

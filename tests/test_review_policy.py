@@ -10,7 +10,9 @@ from tests.test_review_workflow import both_sheets, flagged, one, write_dataset
 
 
 def _write(review_dir: Path, rows: list[tuple]) -> None:
-    with (review_dir / rp.APPROVALS_FILE).open("w", newline="", encoding="utf-8") as handle:
+    with (review_dir / rp.APPROVALS_FILE).open(
+        "w", newline="", encoding="utf-8"
+    ) as handle:
         writer = csv.writer(handle)
         writer.writerow(rp.COLUMNS)
         writer.writerows(rows)
@@ -55,7 +57,9 @@ def test_a6_and_the_sub_question_ids_are_not_recognised_decision_ids(tmp_path):
     approving (or contradicting) the real 'A' decision."""
     doc_only_ids = ["A-6", "A-Q1", "A-Q2", "A-Q3", "A-Q4", "A-Q5"]
     for fake_id in doc_only_ids:
-        assert fake_id not in rp.DECISIONS, f"{fake_id} must not become a real decision id"
+        assert fake_id not in rp.DECISIONS, (
+            f"{fake_id} must not become a real decision id"
+        )
 
     _write(tmp_path, [(doc_only_ids[0], "owner", "2026-11-01", "doc-link")])
     report = rp.status(tmp_path)
@@ -80,7 +84,13 @@ def test_malformed_date_leaves_the_decision_open(tmp_path):
 
 
 def test_conflicting_duplicate_rows_for_one_decision_are_not_merged(tmp_path):
-    _write(tmp_path, [("C3", "owner-a", "2026-11-01", "doc-a"), ("C3", "owner-b", "2026-11-02", "doc-b")])
+    _write(
+        tmp_path,
+        [
+            ("C3", "owner-a", "2026-11-01", "doc-a"),
+            ("C3", "owner-b", "2026-11-02", "doc-b"),
+        ],
+    )
     report = rp.status(tmp_path)
     assert "C3" in report["open"]
     assert any("already recorded" in p for p in report["problems"])
@@ -93,9 +103,13 @@ def test_approved_helper_matches_status(tmp_path):
 
 
 def test_missing_header_column_leaves_every_decision_open(tmp_path):
-    with (tmp_path / rp.APPROVALS_FILE).open("w", newline="", encoding="utf-8") as handle:
+    with (tmp_path / rp.APPROVALS_FILE).open(
+        "w", newline="", encoding="utf-8"
+    ) as handle:
         writer = csv.writer(handle)
-        writer.writerow(["decision_id", "approved_by", "approved_on"])  # missing reference
+        writer.writerow(
+            ["decision_id", "approved_by", "approved_on"]
+        )  # missing reference
         writer.writerow(["C3", "owner", "2026-11-01"])
     report = rp.status(tmp_path)
     assert set(report["open"]) == set(rp.DECISIONS)
@@ -112,11 +126,15 @@ def test_missing_header_column_leaves_every_decision_open(tmp_path):
 # ready stays ready-for-the-same-reasons, and a dataset that is otherwise blocked stays blocked with
 # the identical blockers, whether or not every decision (A, B, C1, C2, C3) is approved.
 
-ALL_APPROVED_ROWS = [(decision_id, "owner", "2026-11-01", "doc-link") for decision_id in rp.DECISIONS]
+ALL_APPROVED_ROWS = [
+    (decision_id, "owner", "2026-11-01", "doc-link") for decision_id in rp.DECISIONS
+]
 
 
 def _write_approvals(review_dir: Path, rows=ALL_APPROVED_ROWS) -> None:
-    with (review_dir / rp.APPROVALS_FILE).open("w", newline="", encoding="utf-8") as handle:
+    with (review_dir / rp.APPROVALS_FILE).open(
+        "w", newline="", encoding="utf-8"
+    ) as handle:
         writer = csv.writer(handle)
         writer.writerow(rp.COLUMNS)
         writer.writerows(rows)
@@ -149,14 +167,21 @@ def test_approving_every_decision_does_not_change_an_already_ready_dataset(tmp_p
     rd = tmp_path / "review"
     rd.mkdir()
     write_dataset(ds, [flagged("a", "reviewed"), flagged("b", "reviewed")])
-    both_sheets(rd, [["a", "q", "yes", "S1", "answer", "", "keep", ""],
-                      ["b", "q", "yes", "S1", "answer", "", "keep", ""]])
+    both_sheets(
+        rd,
+        [
+            ["a", "q", "yes", "S1", "answer", "", "keep", ""],
+            ["b", "q", "yes", "S1", "answer", "", "keep", ""],
+        ],
+    )
     before = one(ds, rd)
     assert before["ready_for_validated_metrics"] is True and before["blockers"] == []
 
     assert not (rd / rp.APPROVALS_FILE).exists()
     for decision_id in rp.DECISIONS:
-        assert rp.approved(rd, decision_id) is False  # no file yet: every decision reads as open
+        assert (
+            rp.approved(rd, decision_id) is False
+        )  # no file yet: every decision reads as open
 
     _write_approvals(rd)  # now approve every decision (A, B, C1, C2, C3)
     report = rp.status(rd)

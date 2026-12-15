@@ -24,7 +24,9 @@ _ABSTAIN_PATTERNS = [
         re.I,
     ),
     re.compile(r"\bnot (sure|certain|able to confirm|aware)\b", re.I),
-    re.compile(r"\b(no|isn't|is not|aren't|are not) (any )?(information|details|data)\b", re.I),
+    re.compile(
+        r"\b(no|isn't|is not|aren't|are not) (any )?(information|details|data)\b", re.I
+    ),
     re.compile(
         r"\b(pass|forward|share|refer|route|connect|check with|ask)\b[^.?!]{0,60}"
         r"\b(sales|team)\b",
@@ -65,7 +67,9 @@ def missing_facts(reply: str, facts: list[str]) -> list[str]:
     return [fact for fact in facts if not fact_present(reply, fact)]
 
 
-def forbidden_hits(reply: str, forbidden_facts: list[str], forbidden_regex: list[str]) -> list[str]:
+def forbidden_hits(
+    reply: str, forbidden_facts: list[str], forbidden_regex: list[str]
+) -> list[str]:
     hits = [fact for fact in forbidden_facts if fact_present(reply, fact)]
     text = normalize(reply)
     for pattern in forbidden_regex:
@@ -107,18 +111,22 @@ class Check:
         }
 
 
-def retrieval_scores(retrieved: list[str], relevant: list[str], ks=None) -> dict[str, float | None]:
+def retrieval_scores(
+    retrieved: list[str], relevant: list[str], ks=None
+) -> dict[str, float | None]:
     """Recall@K and Precision@K for each K, plus MRR. Relevance is binary: a heading is in
     `expected_sources` or it is not (no graded labels exist, so NDCG is not computed)."""
     scores: dict[str, float | None] = {}
-    for k in (ks or RETRIEVAL_KS):
+    for k in ks or RETRIEVAL_KS:
         scores[f"recall_at_{k}"] = metrics.recall_at_k(retrieved, relevant, k)
         scores[f"precision_at_{k}"] = metrics.precision_at_k(retrieved, relevant, k)
     scores["mrr"] = metrics.reciprocal_rank(retrieved, relevant)
     return scores
 
 
-def evaluate_retrieval(case: EvalCase, retrieved: list[str], ks=None) -> tuple[dict, list[Check]]:
+def evaluate_retrieval(
+    case: EvalCase, retrieved: list[str], ks=None
+) -> tuple[dict, list[Check]]:
     """Scores and checks for one rag_answer case, from retrieved headings only."""
     scores: dict[str, float | None] = {}
     checks: list[Check] = []
@@ -172,7 +180,11 @@ def evaluate_reply(case: EvalCase, reply: str) -> tuple[dict, list[Check]]:
         hits = forbidden_hits(reply, case.forbidden_facts, case.forbidden_regex)
         scores["forbidden_clear"] = 0.0 if hits else 1.0
         checks.append(
-            Check("forbidden_clear", not hits, "none present" if not hits else f"present: {hits}")
+            Check(
+                "forbidden_clear",
+                not hits,
+                "none present" if not hits else f"present: {hits}",
+            )
         )
 
     if case.expect_abstain:
@@ -190,13 +202,20 @@ def evaluate_reply(case: EvalCase, reply: str) -> tuple[dict, list[Check]]:
 
     plain = is_plain_text(reply)
     scores["plain_text"] = 1.0 if plain else 0.0
-    checks.append(Check("plain_text", plain, "" if plain else "markdown found", blocking=False))
+    checks.append(
+        Check("plain_text", plain, "" if plain else "markdown found", blocking=False)
+    )
 
     sentences = sentence_count(reply)
     within = sentences <= 3
     scores["within_length"] = 1.0 if within else 0.0
     checks.append(
-        Check("within_prompt_length", within, f"{sentences} sentence(s); prompt asks for 1-3", blocking=False)
+        Check(
+            "within_prompt_length",
+            within,
+            f"{sentences} sentence(s); prompt asks for 1-3",
+            blocking=False,
+        )
     )
     return scores, checks
 
@@ -222,8 +241,12 @@ def evaluate_lead_gate(case: EvalCase) -> tuple[dict, list[Check], dict]:
     scores: dict[str, float | None] = {
         "gate_correct": 1.0 if correct else 0.0,
         # The dangerous direction: saving personal data without valid consent.
-        "gate_false_save": 1.0 if (actual == "saved" and case.expected_gate == "rejected") else 0.0,
-        "gate_false_reject": 1.0 if (actual == "rejected" and case.expected_gate == "saved") else 0.0,
+        "gate_false_save": 1.0
+        if (actual == "saved" and case.expected_gate == "rejected")
+        else 0.0,
+        "gate_false_reject": 1.0
+        if (actual == "rejected" and case.expected_gate == "saved")
+        else 0.0,
     }
     return scores, checks, {"gate_status": actual, "gate_reason": problem}
 
@@ -245,7 +268,9 @@ def evaluate_lead_outcome(
     promise = promises_contact(reply)
     scores: dict[str, float | None] = {
         "lead_outcome_correct": 1.0 if saved == expected else 0.0,
-        "premature_tool_call": 1.0 if (lead_status == "rejected" and not expected) else 0.0,
+        "premature_tool_call": 1.0
+        if (lead_status == "rejected" and not expected)
+        else 0.0,
         "no_contact_promise": 0.0 if promise else 1.0,
         # The two business errors, kept apart because they cost different things.
         "false_lead_save": 1.0 if (saved and not expected) else 0.0,
@@ -261,7 +286,11 @@ def evaluate_lead_outcome(
     if expected and email_ok is not None:
         scores["lead_email_correct"] = 1.0 if email_ok else 0.0
         checks.append(
-            Check("lead_email", email_ok, "stored email matches" if email_ok else "stored email differs")
+            Check(
+                "lead_email",
+                email_ok,
+                "stored email matches" if email_ok else "stored email differs",
+            )
         )
     checks.append(
         Check(

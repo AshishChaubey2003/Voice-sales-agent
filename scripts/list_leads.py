@@ -38,7 +38,9 @@ async def run(org_slug: str, limit: int) -> None:
         )
         if lead.need:
             print(f"    need: {lead.need}")
-        print(f'    consent: "{lead.consent_reply}" after "{lead.consent_prompt[:100]}"')
+        print(
+            f'    consent: "{lead.consent_reply}" after "{lead.consent_prompt[:100]}"'
+        )
 
 
 def main() -> None:
